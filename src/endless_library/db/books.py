@@ -356,7 +356,9 @@ class BookRepo:
                 SELECT * FROM books
                  WHERE status IN ('queued', 'failed')
                    AND attempts < ?
-                 ORDER BY created_at ASC
+                 ORDER BY CASE status WHEN 'queued' THEN 0 ELSE 1 END,
+                          created_at ASC
+                 LIMIT 24
                 """,
                 (max_attempts,),
             ).fetchall()

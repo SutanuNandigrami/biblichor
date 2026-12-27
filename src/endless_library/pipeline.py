@@ -1155,7 +1155,7 @@ def _run_books(
     # (patchright + countdown + extract) and ~12 books per pending
     # batch -> ~30 min worst case. TICK_TIMEOUT=1800s matches the
     # 30 min zombie-reset window so we never go past one cycle.
-    TICK_TIMEOUT_SECONDS = 1800
+    TICK_TIMEOUT_SECONDS = 600
     with ProcessPoolExecutor(max_workers=parallel) as ex:
         futures = {
             ex.submit(_worker_process_one, b.id, cfg_json, db_path_str, batch_mode): b
