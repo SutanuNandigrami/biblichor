@@ -548,9 +548,11 @@ def _resolve_and_download(
             message=f"resolved cdn: {handle.url[:80]}",
         )
         try:
+            dest_dir = Path(deps.cfg.general.download_dir or deps.cfg.general.books_dir)
+            dest_dir.mkdir(parents=True, exist_ok=True)
             result = download(
                 handle,
-                dest_dir=Path(deps.cfg.general.books_dir),
+                dest_dir=dest_dir,
                 fallback_name=f"{book.title} - {book.author or 'unknown'}",
                 expected_md5=c.md5,
             )

@@ -55,11 +55,20 @@ services:
     container_name: biblichor
     restart: unless-stopped
     ports:
-      - "${BIBLICHOR_PORT:-8090}:8090"
+      - "${BIBLICHOR_PORT:-127.0.0.1:8090}:8090"
     volumes:
       - ../data:/data
       - ../config:/app/config
       - ../library:/library
+      # Google Drive (rclone FUSE) mount: new downloads land here
+      # (general.download_dir=/drive-books). rslave so an rclone
+      # remount on the host propagates into the container instead of
+      # leaving a stale FUSE handle. Host mount needs --allow-other.
+      - type: bind
+        source: ${DRIVE_BOOKS_PATH:-/home/ubuntu/gdrive-books/BanglaBooks}
+        target: /drive-books
+        bind:
+          propagation: rslave
       # Phase 6v.1: host Docker socket for the in-app "Upgrade BookOrbit"
       # button. biblichor uses this to pull the candidate image, dump
       # the bookorbit Postgres DB, recreate the bookorbit container at
@@ -176,10 +185,18 @@ services:
     container_name: biblichor-bookorbit
     restart: unless-stopped
     ports:
-      - "${BOOKORBIT_PORT:-3000}:3000"
+      - "${BOOKORBIT_PORT:-127.0.0.1:3000}:3000"
     volumes:
       - ../library:/books
       - ../data/bookorbit:/data
+      # Drive mount, read-only: BookOrbit scans/reads BanglaBooks
+      # alongside /books. Writes stay with biblichor (/drive-books).
+      - type: bind
+        source: ${DRIVE_BOOKS_PATH:-/home/ubuntu/gdrive-books/BanglaBooks}
+        target: /books-bangla
+        read_only: true
+        bind:
+          propagation: rslave
     environment:
       PUID: "1000"
       PGID: "1000"

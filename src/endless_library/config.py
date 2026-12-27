@@ -23,6 +23,10 @@ class GeneralCfg(BaseModel):
     # ~150 MB RAM; don't raise above 3 without watching memory.
     parallel_books: int = 1
     books_dir: str = "/data/books"
+    # Where NEW downloads land. Empty = books_dir. Set to a Drive
+    # (rclone FUSE) mount path to keep downloads off local disk while
+    # books_dir stays the anchor for db/secrets paths derived from it.
+    download_dir: str = ""
     log_level: str = "INFO"
     daily_summary_hour_utc: int = 14
     timezone: str = "UTC"
