@@ -9,24 +9,26 @@ import Drawer from '@/components/ui/Drawer.vue'
 import { api } from '@/composables/useApi'
 import { useToast } from '@/composables/useToast'
 
-type Source = { id: number; source: string; identifier: string; enabled: boolean; poll_interval_minutes: number; last_polled_at: string | null; token: string | null }
+type Source = { id: number; source: string; identifier: string; enabled: boolean; poll_interval_minutes: number; last_polled_at: string | null; last_error: string | null; last_error_at: string | null; token: string | null }
 type SourceType = 'goodreads' | 'goodreads_listopia' | 'goodreads_series' | 'hardcover' | 'nyt' | 'storygraph' | 'bookwyrm' | 'wikidata' | 'kindlebangla'
 
+// Working sources first. Goodreads shelf RSS currently returns 404
+// for many shelves, so it is offered last and labelled, not default.
 const TYPE_OPTIONS: { value: SourceType; label: string }[] = [
-  { value: 'goodreads',          label: 'Goodreads shelf' },
-  { value: 'goodreads_listopia', label: 'Listopia' },
-  { value: 'goodreads_series',   label: 'Series' },
   { value: 'hardcover',          label: 'Hardcover' },
+  { value: 'kindlebangla',       label: 'KindleBangla (whole catalog)' },
   { value: 'nyt',                label: 'NYT Best Sellers' },
   { value: 'storygraph',         label: 'StoryGraph' },
   { value: 'bookwyrm',           label: 'BookWyrm (Fediverse)' },
   { value: 'wikidata',           label: 'Wikidata follow author' },
-  { value: 'kindlebangla',       label: 'KindleBangla (whole catalog)' },
+  { value: 'goodreads_listopia', label: 'Listopia' },
+  { value: 'goodreads_series',   label: 'Series' },
+  { value: 'goodreads',          label: 'Goodreads shelf (RSS often 404)' },
 ]
 
 const sources = ref<Source[]>([])
 const addOpen = ref(false)
-const newType = ref<SourceType>('goodreads')
+const newType = ref<SourceType>('hardcover')
 const newId = ref('')
 const newToken = ref('')
 const toast = useToast()
@@ -95,7 +97,12 @@ async function del(s: Source) {
             <td class="px-4 py-3">
               <Badge :variant="s.enabled ? 'success' : 'muted'">{{ s.enabled ? 'on' : 'off' }}</Badge>
             </td>
-            <td class="px-4 py-3 text-muted-foreground text-xs">{{ s.last_polled_at ?? 'never' }}</td>
+            <td class="px-4 py-3 text-xs">
+              <span class="text-muted-foreground">{{ s.last_polled_at ?? 'never' }}</span>
+              <div v-if="s.last_error" class="mt-1 text-amber-600 dark:text-amber-400 break-words" :title="s.last_error_at ?? undefined">
+                ⚠ {{ s.last_error }}
+              </div>
+            </td>
             <td class="px-4 py-3 text-right space-x-1">
               <Button size="sm" variant="outline" @click="poll(s)"><RefreshCw class="w-3.5 h-3.5" /> Poll</Button>
               <Button size="sm" variant="ghost" @click="toggle(s)"><Power class="w-3.5 h-3.5" /></Button>
@@ -121,6 +128,9 @@ async function del(s: Source) {
         <p class="text-[11px] text-muted-foreground">
           Last poll: {{ src.last_polled_at ?? 'never' }} | every {{ src.poll_interval_minutes }} min
         </p>
+        <p v-if="src.last_error" class="text-[11px] text-amber-600 dark:text-amber-400 break-words">
+          ⚠ {{ src.last_error }}
+        </p>
         <div class="flex gap-2 pt-1">
           <Button size="sm" variant="outline" class="flex-1" @click="poll(src)">
             <RefreshCw class="w-3.5 h-3.5 mr-1" /> Poll
@@ -135,7 +145,7 @@ async function del(s: Source) {
 
     <Card v-if="!sources.length" class="p-10 text-center">
       <Database class="w-8 h-8 mx-auto mb-3 opacity-50" />
-      <p class="text-muted-foreground">No sources configured. Add a Goodreads shelf, Listopia list, series, or Hardcover list.</p>
+      <p class="text-muted-foreground">No sources configured. Add a Hardcover list, KindleBangla, or another reading list.</p>
     </Card>
 
     <Drawer :open="addOpen" title="Add a source" @close="addOpen = false">

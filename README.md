@@ -7,8 +7,8 @@
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL%20v3-blue.svg)](LICENSE)
 
 Self-hosted automation that watches your reading lists, finds the
-books on Anna's Archive (with Welib, LibGen, archive.org, and
-KindleBangla fallbacks), converts them, and emails them to your
+books across KindleBangla, Welib, LibGen, archive.org and other
+catalogs, converts them, and emails them to your
 Kindle — with a Vue 3 dashboard, an integrated BookOrbit library
 (reader + Kobo sync + OPDS), and a scheduler you control from the
 browser.
@@ -27,8 +27,8 @@ browser.
   also lands in BookOrbit's library: in-browser EPUB/PDF reader,
   Kobo auto-push, KOReader two-way sync, OPDS catalog, reading
   statistics.
-- **Dashboard-driven** — queue, sources, scrapers, mirrors, scoring,
-  schedule, settings, logs, library: all from the browser. The CLI
+- **Dashboard-driven** — Home, Queue, Sources, Library and Settings
+  (Delivery / Acquisition / System tabs): all from the browser. The CLI
   exists for headless installs but the SPA is the primary surface.
 - **First-run BookOrbit setup wizard** — admin account, library
   creation, encrypted credential storage, scan + doctor buttons —

@@ -88,7 +88,13 @@ async function refreshPreview() {
   finally { previewing.value = false }
 }
 
-watch(weights, () => { refreshPreview() }, { deep: true })
+// Debounce: slider drags fire dozens of weight changes per second;
+// one preview request per pause is plenty.
+let previewTimer: number | null = null
+watch(weights, () => {
+  if (previewTimer) window.clearTimeout(previewTimer)
+  previewTimer = window.setTimeout(() => { refreshPreview() }, 300)
+}, { deep: true })
 
 async function saveWeights() {
   if (!weights.value) return
@@ -126,7 +132,7 @@ function size(b: number | null) {
   <div class="p-6 space-y-4" v-if="weights">
     <div class="flex items-center gap-3">
       <Sliders class="w-5 h-5 text-primary" />
-      <h1 class="text-2xl font-semibold tracking-tight">Scoring</h1>
+      <h2 class="text-xl font-semibold tracking-tight">Scoring</h2>
       <Badge v-if="dirty()" variant="warning">unsaved</Badge>
       <div class="flex-1"></div>
       <Button variant="ghost" @click="resetDefaults"><RotateCcw class="w-4 h-4" /> Reset</Button>

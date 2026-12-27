@@ -10,21 +10,26 @@ import { applyTint, readSavedTint } from "@/composables/useTint"
 const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: "/",         redirect: "/queue" },
-    { path: "/queue",    name: "queue",    component: () => import("./pages/QueuePage.vue") },
-    { path: "/search",   name: "search",   component: () => import("./pages/SearchPage.vue") },
-    { path: "/book/:id", name: "book",     component: () => import("./pages/BookPage.vue") },
-    { path: "/sources",  name: "sources",  component: () => import("./pages/SourcesPage.vue") },
-    { path: "/scrapers", name: "scrapers", component: () => import("./pages/ScrapersPage.vue") },
-    { path: "/mirrors",  name: "mirrors",  component: () => import("./pages/MirrorsPage.vue") },
-    { path: "/scoring",  name: "scoring",  component: () => import("./pages/ScoringPage.vue") },
-    { path: "/schedule", name: "schedule", component: () => import("./pages/SchedulePage.vue") },
+    { path: "/", redirect: "/dashboard" },
+    { path: "/dashboard", name: "home", component: () => import("./pages/DashboardPage.vue") },
+    { path: "/queue", name: "queue", component: () => import("./pages/QueuePage.vue") },
+    // Catalog search is part of the Queue "Add book" flow, not a nav
+    // destination of its own.
+    { path: "/search", name: "search", component: () => import("./pages/SearchPage.vue") },
+    { path: "/book/:id", name: "book", component: () => import("./pages/BookPage.vue") },
+    { path: "/sources", name: "sources", component: () => import("./pages/SourcesPage.vue") },
+    { path: "/library", name: "library", component: () => import("./pages/LibraryPage.vue") },
+    { path: "/lib", redirect: "/library" },
     { path: "/settings", name: "settings", component: () => import("./pages/SettingsPage.vue") },
-    { path: "/logs",     name: "logs",     component: () => import("./pages/LogsPage.vue") },
-    { path: "/setup",    name: "setup",    component: () => import("./pages/SetupPage.vue") },
-    { path: "/dashboard", name: "dashboard", component: () => import("./pages/DashboardPage.vue") },
-    { path: "/lib",      redirect: "/library" },
-    { path: "/library",  name: "library",  component: () => import("./pages/LibraryPage.vue") },
+    // Legacy routes from the pre-revamp 12-item nav. Bookmarks and old
+    // links land on the equivalent Settings tab instead of 404ing.
+    { path: "/scrapers", redirect: "/settings?tab=acquisition" },
+    { path: "/scoring", redirect: "/settings?tab=acquisition" },
+    { path: "/mirrors", redirect: "/settings?tab=acquisition" },
+    { path: "/schedule", redirect: "/settings?tab=system" },
+    { path: "/logs", redirect: "/settings?tab=system" },
+    { path: "/setup", redirect: "/settings?tab=system" },
+    { path: "/:pathMatch(.*)*", redirect: "/dashboard" },
   ],
 })
 

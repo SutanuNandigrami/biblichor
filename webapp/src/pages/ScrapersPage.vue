@@ -16,8 +16,6 @@ type ScrapersResp = {
   last_run_at: Record<string, string | null>
   in_chain: Record<string, boolean>
   corpus_tags: Record<string, string[]>
-  // Phase 6w.9e: upstream status from OpenSlumMonitor
-  upstream_status?: Record<string, Record<string, unknown>>
 }
 type TestOutcome = {
   scraper: string; query: string; success: boolean
@@ -379,12 +377,12 @@ async function cancelBench() {
 <template>
   <div class="p-6 space-y-4" v-if="data">
     <div class="flex items-center gap-3">
-      <h1 class="text-2xl font-semibold tracking-tight">Scrapers</h1>
+      <h2 class="text-xl font-semibold tracking-tight">Scrapers</h2>
       <div class="flex-1"></div>
     </div>
     <p class="text-sm text-muted-foreground">Strategy order = priority. Pipeline tries each enabled strategy in turn.</p>
 
-    <!-- Phase 6w.9e: General scrapers group -->
+    <!-- General scrapers group -->
     <details open class="space-y-2">
       <summary class="text-sm font-medium text-muted-foreground cursor-pointer select-none mb-2 flex items-center gap-2">
         General scrapers
@@ -407,12 +405,6 @@ async function cancelBench() {
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
               <h4 class="font-mono text-sm break-all">{{ name }}</h4>
-              <!-- Phase 6w.9e: upstream status dot -->
-              <span v-if="data.upstream_status?.[name]"
-                    :title="`upstream: ${JSON.stringify(data.upstream_status![name])}`"
-                    :class="['inline-block w-2 h-2 rounded-full shrink-0',
-                             (data.upstream_status![name] as any)?.ok === false
-                               ? 'bg-red-500' : 'bg-emerald-500']"></span>
               <Badge :variant="data.enabled[name] ? 'success' : 'muted'">
                 {{ data.enabled[name] ? 'enabled' : 'disabled' }}
               </Badge>
@@ -511,12 +503,6 @@ async function cancelBench() {
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
               <h4 class="font-mono text-sm break-all">{{ name }}</h4>
-              <!-- upstream status dot -->
-              <span v-if="data.upstream_status?.[name]"
-                    :title="`upstream: ${JSON.stringify(data.upstream_status![name])}`"
-                    :class="['inline-block w-2 h-2 rounded-full shrink-0',
-                             (data.upstream_status![name] as any)?.ok === false
-                               ? 'bg-red-500' : 'bg-emerald-500']"></span>
               <Badge variant="muted" title="fires-when: PD — promoted to front for pre-1928 books">
                 fires-when: PD
               </Badge>

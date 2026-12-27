@@ -95,7 +95,7 @@ function fmtNext(iso: string | null): string {
 <template>
   <div class="p-6 space-y-4">
     <div class="flex items-center gap-3">
-      <h1 class="text-2xl font-semibold tracking-tight">Schedule</h1>
+      <h2 class="text-xl font-semibold tracking-tight">Schedule</h2>
       <Badge :variant="schedulerRunning ? 'success' : 'muted'">
         {{ schedulerRunning ? 'running' : 'stopped' }}
       </Badge>

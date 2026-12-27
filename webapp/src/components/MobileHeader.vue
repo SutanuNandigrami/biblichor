@@ -1,30 +1,14 @@
-<!-- webapp/src/components/MobileHeader.vue
-     Phase 6t.2: 56px sticky header for narrow viewports with the current
-     page title + theme toggle. iOS safe-area-top respected. -->
+<!-- Mobile sticky header: current page title + theme toggle.
+     iOS safe-area-top respected. Title comes from the shared nav
+     definition so it always matches the bottom nav labels. -->
 <script setup lang="ts">
 import { useRoute } from "vue-router"
 import { computed } from "vue"
 import { Moon, Sun, BookOpen } from "lucide-vue-next"
+import { titleForPath } from "@/lib/nav"
 
 const route = useRoute()
-
-const TITLES: Record<string, string> = {
-  "/queue": "Queue",
-  "/library": "Library",
-  "/sources": "Sources",
-  "/scrapers": "Scrapers",
-  "/mirrors": "Mirrors",
-  "/scoring": "Scoring",
-  "/schedule": "Schedule",
-  "/settings": "Settings",
-  "/logs": "Logs",
-  "/setup": "Setup",
-}
-
-const title = computed(() => {
-  if (route.path.startsWith("/book/")) return "Book"
-  return TITLES[route.path] ?? "biblichor"
-})
+const title = computed(() => titleForPath(route.path))
 
 function toggleTheme() {
   document.documentElement.classList.toggle("dark")

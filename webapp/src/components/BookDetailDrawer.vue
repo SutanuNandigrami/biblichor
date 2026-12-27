@@ -98,6 +98,7 @@ async function pick(c: Candidate) {
   toast.success(`Picked ${c.title?.slice(0, 40) ?? c.md5}`)
   await load()
 }
+const isArchived = (c: Candidate) => c.provider === 'annas'
 function size(b?: number | null) {
   if (!b) return '—'
   if (b < 1024) return `${b} B`
@@ -138,8 +139,7 @@ function size(b?: number | null) {
       <section>
         <h3 class="text-sm font-semibold mb-2">Search trace</h3>
         <p class="text-xs text-muted-foreground mb-2">
-          Scrapers try in order; the first one to return candidates wins. Within a scraper,
-          mirror rotation is failover-only (other mirrors only get tried if the first fails).
+          Scrapers try in order; the first one to return candidates wins.
         </p>
         <Card class="overflow-hidden mb-4 hidden md:block">
           <table class="w-full text-xs">
@@ -188,8 +188,8 @@ function size(b?: number | null) {
                     {{ c.score?.toFixed(1) ?? '—' }}
                   </td>
                   <td class="px-3 py-2 text-xs">
-                    <div class="font-medium">{{ c.provider }}</div>
-                    <a v-if="c.detail_url" :href="c.detail_url" target="_blank" rel="noopener" @click.stop
+                    <div class="font-medium">{{ c.provider }} <Badge v-if="isArchived(c)" variant="muted" title="Anna's Archive shut down in Dec 2026; kept for history">archived</Badge></div>
+                    <a v-if="c.detail_url && !isArchived(c)" :href="c.detail_url" target="_blank" rel="noopener" @click.stop
                        class="text-muted-foreground hover:text-primary underline-offset-2 hover:underline truncate inline-block max-w-[14ch]">{{ c.mirror ?? c.detail_url }}</a>
                     <span v-else class="text-muted-foreground">{{ c.mirror ?? '—' }}</span>
                   </td>
@@ -197,7 +197,7 @@ function size(b?: number | null) {
                   <td class="px-3 py-2 text-muted-foreground">{{ c.format ?? '—' }}</td>
                   <td class="px-3 py-2 text-muted-foreground">{{ size(c.filesize_bytes) }}</td>
                   <td class="px-3 py-2 text-right" @click.stop>
-                    <Button size="sm" variant="outline" @click="pick(c)">Pick</Button>
+                    <Button size="sm" variant="outline" :disabled="isArchived(c)" :title="isArchived(c) ? 'Anna\'s Archive is defunct — re-search instead' : undefined" @click="pick(c)">Pick</Button>
                   </td>
                 </tr>
                 <tr v-if="expandedRow === c.id" class="bg-muted/40 border-t border-border/40">
@@ -240,8 +240,8 @@ function size(b?: number | null) {
                 </div>
                 <div class="flex-1 min-w-0">
                   <p class="text-sm font-medium break-words">{{ c.title ?? c.md5 }}</p>
-                  <p class="text-[11px] text-muted-foreground font-medium">{{ c.provider }}</p>
-                  <a v-if="c.detail_url" :href="c.detail_url" target="_blank" rel="noopener" @click.stop
+                  <p class="text-[11px] text-muted-foreground font-medium">{{ c.provider }}<span v-if="isArchived(c)"> · archived</span></p>
+                  <a v-if="c.detail_url && !isArchived(c)" :href="c.detail_url" target="_blank" rel="noopener" @click.stop
                      class="text-[11px] text-muted-foreground hover:text-primary underline-offset-2 hover:underline break-all">{{ c.mirror ?? c.detail_url }}</a>
                   <span v-else-if="c.mirror" class="text-[11px] text-muted-foreground break-all">{{ c.mirror }}</span>
                 </div>
@@ -252,7 +252,7 @@ function size(b?: number | null) {
               </div>
             </button>
             <div class="flex justify-end mt-2">
-              <Button size="sm" variant="outline" @click.stop="pick(c)">Pick</Button>
+              <Button size="sm" variant="outline" :disabled="isArchived(c)" @click.stop="pick(c)">Pick</Button>
             </div>
             <div v-if="expandedRow === c.id" class="mt-3 pt-3 border-t border-border/60">
               <div class="text-xs text-muted-foreground mb-2">Score breakdown</div>

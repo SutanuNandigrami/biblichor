@@ -5,25 +5,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue"
 import { RouterLink } from "vue-router"
-import {
-  BookOpen,
-  Inbox,
-  Search,
-  Database,
-  Cpu,
-  Settings as SettingsIcon,
-  FileText,
-  Sparkles,
-  Play,
-  Activity,
-  Server,
-  Sliders,
-  Library as LibraryIcon,
-  Clock,
-  BarChart3,
-  Moon,
-  Sun,
-} from "lucide-vue-next"
+import { BookOpen, Play, Activity, Moon, Sun } from "lucide-vue-next"
 import { Toaster } from 'vue-sonner'
 import 'vue-sonner/style.css'
 import Button from "@/components/ui/Button.vue"
@@ -33,6 +15,7 @@ import { useToast } from "@/composables/useToast"
 import { useEventStream } from "@/composables/useWebSocket"
 import { useCycleStore } from "@/stores/cycle"
 import { api } from "@/composables/useApi"
+import { NAV_ITEMS } from "@/lib/nav"
 
 type SmtpQuota = { sent_24h: number; cap: number; remaining: number; exhausted: boolean }
 const smtpQuota = ref<SmtpQuota | null>(null)
@@ -49,20 +32,7 @@ const toast = useToast()
 const cycle = useCycleStore()
 const triggering = ref(false)
 
-const nav = [
-  { to: "/dashboard", label: "Dashboard", icon: BarChart3 },
-  { to: "/queue",    label: "Queue",    icon: Inbox },
-  { to: "/search",   label: "Search",   icon: Search },
-  { to: "/library",  label: "Library",  icon: LibraryIcon },
-  { to: "/sources",  label: "Sources",  icon: Database },
-  { to: "/scrapers", label: "Scrapers", icon: Cpu },
-  { to: "/mirrors",  label: "Mirrors",  icon: Server },
-  { to: "/scoring",  label: "Scoring",  icon: Sliders },
-  { to: "/schedule", label: "Schedule", icon: Clock },
-  { to: "/settings", label: "Settings", icon: SettingsIcon },
-  { to: "/logs",     label: "Logs",     icon: FileText },
-  { to: "/setup",    label: "Setup",    icon: Sparkles },
-]
+const nav = NAV_ITEMS
 
 const { connected } = useEventStream((msg) => {
   if (msg.type === "cycle") {

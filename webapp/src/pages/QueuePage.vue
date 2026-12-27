@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 import { Search, BookOpen, Plus, Trash2, RefreshCw, Download, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-vue-next'
 import { api } from '@/composables/useApi'
 import { useEventStream } from '@/composables/useWebSocket'
@@ -98,7 +99,7 @@ useEventStream((msg) => {
 // states still appear.
 const KNOWN_STATUSES = [
   'queued', 'searched', 'picked', 'downloading', 'converting',
-  'sending', 'sent', 'failed', 'needs_review', 'skipped', 'deferred',
+  'sending', 'sent', 'kindled', 'failed', 'needs_review', 'skipped', 'deferred',
 ]
 const statuses = computed(() => {
   const seen = new Set<string>(KNOWN_STATUSES)
@@ -258,8 +259,13 @@ async function bulkRetryDownload(scope: { ids?: number[]; status?: string }) {
       <h1 class="text-2xl font-semibold tracking-tight">Queue</h1>
       <Badge variant="muted">{{ total }} books</Badge>
       <div class="flex-1"></div>
-      <Button variant="subtle" size="sm" @click="addOpen = true">
-        <Plus class="w-4 h-4" /> Add book
+      <RouterLink to="/search">
+        <Button variant="subtle" size="sm">
+          <Search class="w-4 h-4" /> Search catalogs
+        </Button>
+      </RouterLink>
+      <Button variant="outline" size="sm" @click="addOpen = true">
+        <Plus class="w-4 h-4" /> Add manually
       </Button>
     </div>
 

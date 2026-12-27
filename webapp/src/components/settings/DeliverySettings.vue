@@ -662,7 +662,7 @@ async function sendStkTest(): Promise<void> {
 <template>
   <div class="p-6 space-y-6 max-w-4xl">
     <div class="flex items-center gap-3">
-      <h1 class="text-2xl font-semibold tracking-tight">Settings</h1>
+      <h2 class="text-xl font-semibold tracking-tight">Delivery</h2>
       <div class="flex-1"></div>
       <Button :loading="saving" @click="save"><Save class="w-4 h-4" /> Save all</Button>
     </div>

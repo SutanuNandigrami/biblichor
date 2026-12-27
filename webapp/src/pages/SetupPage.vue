@@ -31,7 +31,7 @@ async function probe() {
 
 <template>
   <div class="p-6 space-y-4 max-w-3xl" v-if="data">
-    <h1 class="text-2xl font-semibold tracking-tight">Setup</h1>
+    <h2 class="text-xl font-semibold tracking-tight">Setup</h2>
     <p class="text-sm text-muted-foreground">Quick checklist of what's wired up.</p>
 
     <Card class="p-4 flex items-start gap-3">

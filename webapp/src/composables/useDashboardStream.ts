@@ -77,6 +77,20 @@ export interface StageTimings {
   search_to_sent_seconds: StageStats
 }
 
+export interface FailingSource {
+  id: number
+  source: string
+  identifier: string
+  last_error: string
+  last_error_at: string | null
+  last_polled_at: string | null
+}
+
+export interface PipelineHealth {
+  last_delivery_at: string | null
+  failing_sources: FailingSource[]
+}
+
 export interface DashboardSnapshot {
   ts: string
   window_hours: number
@@ -87,6 +101,7 @@ export interface DashboardSnapshot {
   source_funnel: SourceFunnelEntry[]
   recent_events: RecentEvent[]
   stage_timings: StageTimings
+  health?: PipelineHealth
   // back-compat fields (unused by new SPA but kept by backend)
   throughput_24h?: Throughput
   method_breakdown_24h?: Record<string, number>
@@ -125,6 +140,7 @@ export function useDashboardStream(initialWindowHours = 24) {
   const kpis = ref<Kpis>(EMPTY_KPIS)
   const recentEvents = ref<RecentEvent[]>([])
   const stageTimings = ref<StageTimings>(EMPTY_STAGE_TIMINGS)
+  const health = ref<PipelineHealth>({ last_delivery_at: null, failing_sources: [] })
   const lastUpdate = ref<string | null>(null)
   const connectionState = ref<ConnectionState>("connecting")
 
@@ -138,6 +154,7 @@ export function useDashboardStream(initialWindowHours = 24) {
     kpis.value = snap.kpis ?? EMPTY_KPIS
     recentEvents.value = snap.recent_events ?? []
     stageTimings.value = snap.stage_timings ?? EMPTY_STAGE_TIMINGS
+    if (snap.health) health.value = snap.health
     lastUpdate.value = snap.ts
   }
 
@@ -204,6 +221,7 @@ export function useDashboardStream(initialWindowHours = 24) {
     kpis,
     recentEvents,
     stageTimings,
+    health,
     lastUpdate,
     connectionState,
     setWindowHours,
