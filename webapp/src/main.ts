@@ -19,6 +19,7 @@ const router = createRouter({
     { path: "/book/:id", name: "book", component: () => import("./pages/BookPage.vue") },
     { path: "/sources", name: "sources", component: () => import("./pages/SourcesPage.vue") },
     { path: "/library", name: "library", component: () => import("./pages/LibraryPage.vue") },
+    { path: "/bengali", name: "bengali", component: () => import("./pages/BengaliPage.vue") },
     { path: "/lib", redirect: "/library" },
     { path: "/settings", name: "settings", component: () => import("./pages/SettingsPage.vue") },
     // Legacy routes from the pre-revamp 12-item nav. Bookmarks and old

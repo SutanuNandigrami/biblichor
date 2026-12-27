@@ -176,3 +176,10 @@ stk:
   per_file_interval_sec: 10.0
   max_batch_files: 25
   max_batch_bytes: 209715200
+bengali:
+  # Bangla dashboard (/bengali) catalogue file. Empty = auto-discover
+  # bengali_books.json.gz / .json next to the DB (data/ in compose).
+  # The catalogue is operator data, not shipped in the repo; build it
+  # with scripts/build_bengali_catalog.py. See docs/wiki/Bengali.md.
+  # BENGALI_CATALOG_PATH env overrides this.
+  catalog_path: ''

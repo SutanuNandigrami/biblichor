@@ -1,4 +1,4 @@
-<!-- Mobile bottom nav: the five primary destinations, evenly spaced.
+<!-- Mobile bottom nav: the primary destinations, evenly spaced.
      Only renders on <768px (md:hidden). Respects iOS home indicator. -->
 <script setup lang="ts">
 import { RouterLink } from "vue-router"

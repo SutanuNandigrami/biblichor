@@ -315,6 +315,19 @@ class StkCfg(BaseModel):
     max_batch_bytes: int = 200 * 1024 * 1024
 
 
+class BengaliCfg(BaseModel):
+    """Bengali catalogue dashboard (/bengali).
+
+    catalog_path points at the AA-derived Bengali catalogue file
+    (bengali_books.json or .json.gz).  Empty = auto-discover next to
+    the DB (<db_dir>/bengali_books.json.gz, then .json, then ./data/).
+    The catalogue is operator data and is not shipped in the repo;
+    see docs/wiki/Bengali.md.  BENGALI_CATALOG_PATH env overrides.
+    """
+
+    catalog_path: str = ""
+
+
 class Config(BaseModel):
     general: GeneralCfg = GeneralCfg()
     kindle: KindleCfg = KindleCfg()
@@ -328,6 +341,7 @@ class Config(BaseModel):
     bookorbit: BookOrbitCfg = BookOrbitCfg()
     bench: BenchCfg = BenchCfg()
     stk: StkCfg = StkCfg()
+    bengali: BengaliCfg = BengaliCfg()
 
     def public_view(self) -> dict:
         d = self.model_dump()
@@ -367,6 +381,8 @@ def _apply_env_overrides(data: dict) -> dict:
         data.setdefault("bookorbit", {})["url"] = v
     if v := os.getenv("FLARESOLVERR_URL"):
         data.setdefault("scrapers", {})["flaresolverr_url"] = v
+    if v := os.getenv("BENGALI_CATALOG_PATH"):
+        data.setdefault("bengali", {})["catalog_path"] = v
     return data
 
 

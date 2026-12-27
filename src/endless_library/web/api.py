@@ -2676,6 +2676,51 @@ def register(app: FastAPI) -> None:
             "status": "queued",
         }
 
+    # ---------- Bengali catalogue dashboard ----------
+
+    @router.get("/bengali/summary")
+    def bengali_summary_route(request: Request):
+        """AA Bengali universe vs. what we hold. 200 with
+        available=false when no catalogue file is installed."""
+        from endless_library.bengali import bengali_summary
+
+        deps = request.app.state.deps
+        return bengali_summary(deps.cfg, deps.db_path)
+
+    @router.get("/bengali/books")
+    def bengali_books_route(
+        request: Request,
+        q: str | None = None,
+        tier: str | None = None,
+        source: str | None = None,
+        acquisition_source: str | None = None,
+        status: str | None = None,
+        have: str | None = None,
+        extension: str | None = None,
+        sort: str = "title",
+        limit: int = 50,
+        offset: int = 0,
+    ):
+        """Paginated catalogue records joined with the books DB.
+        source = AA source; have = have|missing|tracked|untracked."""
+        from endless_library.bengali import bengali_books
+
+        deps = request.app.state.deps
+        return bengali_books(
+            deps.cfg,
+            deps.db_path,
+            q=q,
+            tier=tier,
+            source=source,
+            acquisition_source=acquisition_source,
+            status=status,
+            have=have,
+            extension=extension,
+            sort=sort,
+            limit=limit,
+            offset=offset,
+        )
+
     app.include_router(router)
 
     # ---------- WebSocket: live events ----------

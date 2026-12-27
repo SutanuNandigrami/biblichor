@@ -7,6 +7,7 @@
 
 **BookOrbit**
 - [BookOrbit integration](BookOrbit)
+- [Bangla dashboard](Bengali)
 
 **Operations**
 - [Security](Security)

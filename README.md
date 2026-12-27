@@ -27,7 +27,8 @@ browser.
   also lands in BookOrbit's library: in-browser EPUB/PDF reader,
   Kobo auto-push, KOReader two-way sync, OPDS catalog, reading
   statistics.
-- **Dashboard-driven** — Home, Queue, Sources, Library and Settings
+- **Dashboard-driven** — Home, Queue, Sources, Library, Bangla
+  (Bengali-catalogue coverage vs. what you hold) and Settings
   (Delivery / Acquisition / System tabs): all from the browser. The CLI
   exists for headless installs but the SPA is the primary surface.
 - **First-run BookOrbit setup wizard** — admin account, library
@@ -68,6 +69,8 @@ the [GitHub wiki](https://github.com/SutanuNandigrami/biblichor/wiki):
   files, `config.yaml` reference, host UIDs, image pinning
 - **[First-run walkthrough](docs/wiki/First-Run.md)** — adding
   sources, BookOrbit wizard, schedule, troubleshooting first jobs
+- **[Bangla dashboard](docs/wiki/Bengali.md)** — the Bengali
+  catalogue file, how "have" is decided, and the `/api/bengali/*` API
 - **[BookOrbit integration](docs/wiki/BookOrbit.md)** — URL model,
   doctor, metadata providers, API surface biblichor depends on
 - **[Security](docs/wiki/Security.md)** — archive hygiene, ClamAV,

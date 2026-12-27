@@ -2,6 +2,7 @@ import {
   BarChart3,
   Database,
   Inbox,
+  Languages,
   Library,
   Settings as SettingsIcon,
   type LucideIcon,
@@ -10,7 +11,8 @@ import {
 /**
  * Single source of truth for primary navigation.
  *
- * The revamp collapsed twelve top-level items to five: operational
+ * The revamp collapsed twelve top-level items to five (Bangla joined
+ * later as the sixth): operational
  * surfaces (scrapers, scoring, schedule, logs, setup) live under
  * Settings tabs, and catalog search is reached from the Queue's
  * "Add book" flow instead of occupying a nav slot. Desktop sidebar,
@@ -28,6 +30,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: "/queue", label: "Queue", icon: Inbox },
   { to: "/sources", label: "Sources", icon: Database },
   { to: "/library", label: "Library", icon: Library },
+  { to: "/bengali", label: "Bangla", icon: Languages },
   { to: "/settings", label: "Settings", icon: SettingsIcon },
 ]
 
