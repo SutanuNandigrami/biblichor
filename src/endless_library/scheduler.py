@@ -15,18 +15,10 @@ from endless_library.pipeline import (
     poll_sources,
     process_queue,
 )
-from endless_library.scrapers.annas_domains import (
-    cache_path as _wiki_cache_path,
-)
-from endless_library.scrapers.annas_domains import (
-    effective_mirrors,
-    update_cache_if_stale,
-)
 
 log = logging.getLogger(__name__)
 
 JOB_PROCESS = "process"
-JOB_MIRRORS = "mirrors_refresh"
 JOB_RETENTION = "retention"
 JOB_RETRY = "retry"
 JOB_SUMMARY = "summary"
@@ -75,45 +67,6 @@ def _attach_system_jobs(sched: AsyncIOScheduler, cfg: Config, deps: PipelineDeps
         max_instances=1,
     )
 
-    async def _mirrors_job():
-        cache = _wiki_cache_path(deps.db_path.parent)
-        await asyncio.to_thread(update_cache_if_stale, cache)
-        cached, _ = await asyncio.to_thread(
-            __import__(
-                "endless_library.scrapers.annas_domains", fromlist=["read_cache"]
-            ).read_cache,
-            cache,
-        )
-        deps.cfg.scrapers.annas_mirrors = effective_mirrors(deps.cfg.scrapers.annas_mirrors, cached)
-        log.info("annas mirrors after refresh: %s", deps.cfg.scrapers.annas_mirrors)
-
-    sched.add_job(
-        _mirrors_job,
-        "interval",
-        hours=cfg.general.mirror_refresh_hours,
-        id=JOB_MIRRORS,
-        name="Refresh Anna's Archive mirrors from Wikipedia",
-        replace_existing=True,
-        max_instances=1,
-    )
-
-    # Phase 6s.2: daily IPFS gateway list refresh from
-    # ipfs/public-gateway-checker. Silent on failure (offline-safe).
-    def _ipfs_gateway_refresh_job() -> None:
-        from endless_library.ipfs_gateways import refresh_gateway_list
-
-        n = refresh_gateway_list(db_path=deps.db_path)
-        log.info("ipfs gateway refresh: %d entries persisted", n)
-
-    sched.add_job(
-        _ipfs_gateway_refresh_job,
-        "interval",
-        hours=24,
-        id="ipfs_gateway_refresh",
-        name="Refresh IPFS gateway list (Phase 6s.2)",
-        replace_existing=True,
-        max_instances=1,
-    )
     sched.add_job(
         _summary_job,
         "cron",
@@ -144,22 +97,6 @@ def _attach_system_jobs(sched: AsyncIOScheduler, cfg: Config, deps: PipelineDeps
         replace_existing=True,
         max_instances=1,
     )
-
-    # Seed annas_mirrors from any existing wiki cache file, synchronously,
-    # so the first scraper run already sees the merged list. A separate
-    # mirrors_refresh job (scheduled above) keeps it current.
-    try:
-        from endless_library.scrapers.annas_domains import read_cache
-
-        cache = _wiki_cache_path(deps.db_path.parent)
-        cached, _ = read_cache(cache)
-        if cached:
-            deps.cfg.scrapers.annas_mirrors = effective_mirrors(
-                deps.cfg.scrapers.annas_mirrors, cached
-            )
-            log.info("seeded annas mirrors from wiki cache: %s", deps.cfg.scrapers.annas_mirrors)
-    except Exception as e:  # pragma: no cover
-        log.warning("mirror seed from wiki cache failed: %s", e)
 
 
 def add_source_job(sched: AsyncIOScheduler, deps: PipelineDeps, account: SourceAccountRow) -> None:

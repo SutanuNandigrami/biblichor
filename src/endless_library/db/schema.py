@@ -11,7 +11,6 @@ EXPECTED_TABLES = (
     "events",
     "source_accounts",
     "bench_runs",
-    "mirrors",
     "bench_jobs",
 )
 
@@ -85,23 +84,10 @@ CREATE TABLE IF NOT EXISTS source_accounts (
   enabled     INTEGER NOT NULL DEFAULT 1,
   poll_interval_minutes INTEGER NOT NULL DEFAULT 60,
   last_polled_at TEXT,
+  last_error     TEXT,
+  last_error_at  TEXT,
   UNIQUE(source, identifier)
 );
-
-CREATE TABLE IF NOT EXISTS mirrors (
-  id              INTEGER PRIMARY KEY,
-  kind            TEXT NOT NULL,           -- 'annas' | 'welib' | 'libgen'
-  url             TEXT NOT NULL UNIQUE,
-  label           TEXT,
-  enabled         INTEGER NOT NULL DEFAULT 1,
-  consecutive_failures INTEGER NOT NULL DEFAULT 0,
-  last_probed_at  TEXT,
-  last_ok_at      TEXT,
-  last_status     INTEGER,
-  last_latency_ms INTEGER,
-  last_error      TEXT
-);
-CREATE INDEX IF NOT EXISTS idx_mirrors_kind ON mirrors(kind, enabled);
 
 CREATE TABLE IF NOT EXISTS bench_runs (
   id         INTEGER PRIMARY KEY,
@@ -112,13 +98,6 @@ CREATE TABLE IF NOT EXISTS bench_runs (
   duration_ms INTEGER,
   http_code  INTEGER,
   notes      TEXT
-);
-
-CREATE TABLE IF NOT EXISTS ipfs_gateways (
-    url             TEXT PRIMARY KEY,
-    origin_isolation INTEGER DEFAULT 0,
-    last_ok          INTEGER,
-    last_check       INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS metadata_cache (
@@ -199,6 +178,26 @@ def _migrate(conn) -> None:
         "UPDATE books SET sent_method='smtp' "
         "WHERE sent_method IS NULL AND status IN ('sent','kindled')"
     )
+    sa_cols = {row[1] for row in conn.execute("PRAGMA table_info(source_accounts)")}
+    for new_col, ddl in (
+        ("last_error", "ALTER TABLE source_accounts ADD COLUMN last_error TEXT"),
+        ("last_error_at", "ALTER TABLE source_accounts ADD COLUMN last_error_at TEXT"),
+    ):
+        if new_col not in sa_cols:
+            conn.execute(ddl)
+
+    # Anna's Archive shut down in Dec 2026. Unfinished books whose pick
+    # points at a historical provider='annas' candidate would retry a
+    # dead download forever; clear the pick so the next cycle
+    # re-searches the active scrapers. Delivered/skipped books and the
+    # candidate rows themselves are kept as history.
+    conn.execute(
+        "UPDATE books SET picked_candidate_id = NULL "
+        "WHERE status NOT IN ('sent', 'kindled', 'skipped') "
+        "AND picked_candidate_id IN "
+        "(SELECT id FROM candidates WHERE provider = 'annas')"
+    )
+
     # Phase 6w ultrareview C2: cancel_requested flag column
     bj_cols = {row[1] for row in conn.execute("PRAGMA table_info(bench_jobs)")}
     if "cancel_requested" not in bj_cols:

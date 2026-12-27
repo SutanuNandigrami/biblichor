@@ -16,9 +16,12 @@ class SourceAccountRow:
     enabled: bool
     poll_interval_minutes: int
     last_polled_at: str | None
+    last_error: str | None = None
+    last_error_at: str | None = None
 
     @classmethod
     def from_row(cls, r: sqlite3.Row) -> SourceAccountRow:
+        cols = set(r.keys())
         return cls(
             id=r["id"],
             source=r["source"],
@@ -27,6 +30,8 @@ class SourceAccountRow:
             enabled=bool(r["enabled"]),
             poll_interval_minutes=r["poll_interval_minutes"],
             last_polled_at=r["last_polled_at"],
+            last_error=r["last_error"] if "last_error" in cols else None,
+            last_error_at=r["last_error_at"] if "last_error_at" in cols else None,
         )
 
 
@@ -78,10 +83,22 @@ class SourceAccountRepo:
             )
 
     def mark_polled(self, account_id: int) -> None:
+        """Record a successful poll and clear any previous error."""
         with connect(self.db_path) as conn:
             conn.execute(
-                "UPDATE source_accounts SET last_polled_at = datetime('now') WHERE id = ?",
+                "UPDATE source_accounts SET last_polled_at = datetime('now'), "
+                "last_error = NULL, last_error_at = NULL WHERE id = ?",
                 (account_id,),
+            )
+
+    def mark_failed(self, account_id: int, error: str) -> None:
+        """Persist the latest poll failure so the UI can show it
+        instead of failing silently (e.g. Goodreads RSS 404s)."""
+        with connect(self.db_path) as conn:
+            conn.execute(
+                "UPDATE source_accounts SET last_error = ?, "
+                "last_error_at = datetime('now') WHERE id = ?",
+                (error[:500], account_id),
             )
 
     def delete(self, account_id: int) -> None:

@@ -6,7 +6,7 @@
 # against "Project Hail Mary" (PD only). `corpus_tags` below maps each
 # scraper to the set of tags it should see; scrapers not listed run
 # against every query (the default for general-purpose backends like
-# annas_curl / libgen / zlib).
+# libgen / zlib).
 
 queries:
   # ---- modern English ----

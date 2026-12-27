@@ -26,7 +26,6 @@ from endless_library.kindle_stk import (
     KindleStkService,
     KindleStkUploadFailed,
 )
-from endless_library.url_safety import UnsafeUrlError, assert_safe_url
 
 log = logging.getLogger(__name__)
 
@@ -83,7 +82,7 @@ class _AddFromSearchPayload(BaseModel):
     year: int | None = None
     publisher: str | None = None
     detail_url: str
-    provider: str = "annas"
+    provider: str
 
 
 class AddSource(BaseModel):
@@ -149,9 +148,8 @@ class SettingsPatch(BaseModel):
 
 
 def _candidate_mirror(detail_url: str | None) -> str | None:
-    """Extract bare host (annas-archive.gl, libgen.li, www.kindlebangla.com)
-    from the candidate's detail_url so the SPA can show which specific
-    mirror served the result."""
+    """Extract bare host (libgen.li, www.kindlebangla.com) from the
+    candidate's detail_url so the SPA can show which host served it."""
     if not detail_url:
         return None
     from urllib.parse import urlparse
@@ -205,32 +203,6 @@ def _compute_bookorbit_urls(request: Request, cfg) -> dict[str, str]:
         # Used by biblichor's own startup-probe / SPA fallback logic
         "base": base,
     }
-
-
-# Phase 6w ultrareview C3: consolidated scraper→site mapping lives in registry.
-from endless_library.scrapers.registry import (  # noqa: E402
-    SCRAPER_TO_OPEN_SLUM_SITE as _SCRAPER_TO_SITE,
-)
-
-
-def _scraper_upstream_status(request) -> dict[str, dict]:
-    """Return per-scraper upstream status from OpenSlumMonitor, if available.
-
-    Only emits entries for scrapers that have a known site mapping AND for
-    which the monitor has data.  Scrapers without a mapping are omitted.
-    """
-    slum = getattr(request.app.state, "open_slum_monitor", None)
-    if slum is None:
-        return {}
-    result: dict[str, dict] = {}
-    seen_sites: dict[str, dict | None] = {}
-    for scraper_name, site_name in _SCRAPER_TO_SITE.items():
-        if site_name not in seen_sites:
-            seen_sites[site_name] = slum.get(site_name)
-        status = seen_sites[site_name]
-        if status is not None:
-            result[scraper_name] = status
-    return result
 
 
 def register(app: FastAPI) -> None:
@@ -406,6 +378,19 @@ def register(app: FastAPI) -> None:
             )
             return {"ok": True, "mode": "research"}
         pcid = book.picked_candidate_id
+        with connect(deps.db_path) as conn:
+            cand = conn.execute("SELECT provider FROM candidates WHERE id=?", (pcid,)).fetchone()
+        if cand is not None and cand["provider"] == "annas":
+            # Dead provider: fall back to a fresh search instead of
+            # retrying a download that can never succeed.
+            deps.books.reset_for_research(book_id)
+            deps.cands.clear_for_book(book_id)
+            deps.events.append(
+                book_id=book_id,
+                kind="state_change",
+                message="picked candidate was from defunct Anna's Archive -> re-search",
+            )
+            return {"ok": True, "mode": "research"}
         deps.books.reset_for_redownload(book_id)
         deps.events.append(
             book_id=book_id,
@@ -608,6 +593,23 @@ def register(app: FastAPI) -> None:
     def pick(book_id: int, cand_id: int, request: Request):
         deps = request.app.state.deps
         with connect(deps.db_path) as conn:
+            cand = conn.execute(
+                "SELECT provider FROM candidates WHERE id=? AND book_id=?",
+                (cand_id, book_id),
+            ).fetchone()
+            if cand is None:
+                raise HTTPException(404, detail="candidate not found for this book")
+            if cand["provider"] == "annas":
+                # Historical rows stay readable, but Anna's Archive shut
+                # down in Dec 2026 -- picking one queues a dead download.
+                raise HTTPException(
+                    409,
+                    detail=(
+                        "This candidate is from Anna's Archive, which shut "
+                        "down in Dec 2026. Re-search the book to find a copy "
+                        "from an active source."
+                    ),
+                )
             cur = conn.execute(
                 "UPDATE books SET picked_candidate_id=?, status='queued', last_error=NULL, "
                 "updated_at=datetime('now') WHERE id=?",
@@ -764,10 +766,6 @@ def register(app: FastAPI) -> None:
             deps.cfg.general.daily_summary_hour_utc = payload.cron_hour
             save_config(deps.cfg, request.app.state.config_path)
             persisted = True
-        elif job_id == "mirrors_refresh" and payload.hours is not None:
-            deps.cfg.general.mirror_refresh_hours = payload.hours
-            save_config(deps.cfg, request.app.state.config_path)
-            persisted = True
         elif job_id == "retention" and payload.cron_hour is not None:
             deps.cfg.general.retention_hour_utc = payload.cron_hour
             save_config(deps.cfg, request.app.state.config_path)
@@ -897,8 +895,6 @@ def register(app: FastAPI) -> None:
             # Specialised corpus this scraper is benched against; empty
             # tuple = general-purpose (sees every query).
             "corpus_tags": {n: sorted(corpus_tags.get(n, frozenset())) for n in all_names},
-            # Phase 6w.9e: upstream status from OpenSlumMonitor (optional)
-            "upstream_status": _scraper_upstream_status(request),
         }
 
     @router.post("/scrapers/{name}/toggle")
@@ -1430,17 +1426,6 @@ def register(app: FastAPI) -> None:
             components["smtp"] = f"unknown: {type(e).__name__}: {e}"
 
         body: dict = {"ok": ok, **components}
-        # Phase 6w.9d: Open Slum upstream status
-        slum = getattr(request.app.state, "open_slum_monitor", None)
-        if slum is not None:
-            external: dict = {}
-            for _sn, _site in _SCRAPER_TO_SITE.items():
-                if _site not in external:
-                    st = slum.get(_site)
-                    if st is not None:
-                        external[_site] = st
-            if external:
-                body["external_sources"] = external
         # Phase STK 10: STK delivery health
         try:
             stk_svc = KindleStkService(deps.bookorbit_service)
@@ -1513,149 +1498,6 @@ def register(app: FastAPI) -> None:
         if not ok:
             return JSONResponse(status_code=503, content=body)
         return body
-
-    # ---------- mirrors ----------
-
-    @router.get("/mirrors/effective")
-    def mirrors_effective(request: Request):
-        """Show the *effective* Anna's mirror list scrapers actually use.
-
-        Sources:
-          - configured: cfg.scrapers.annas_mirrors (user-edited config.yaml)
-          - wiki:       cached domains from data/wiki_annas_domains.json
-          - merged:     what scrapers see right now (after wiki refresh has
-                        merged the two — see scrapers/annas_domains.py)
-
-        Also returns last/next wiki refresh timestamps so the UI can show
-        when the cache was last updated and when the next 6-hourly job runs.
-        """
-        from datetime import datetime, timedelta
-
-        from endless_library.scrapers.annas_domains import (
-            cache_path,
-            effective_mirrors,
-            read_cache,
-        )
-
-        deps = request.app.state.deps
-        configured = list(deps.cfg.scrapers.annas_mirrors or [])
-        wiki, ts = read_cache(cache_path(deps.db_path.parent))
-        merged = effective_mirrors(configured, wiki)
-        last_iso: str | None = None
-        next_iso: str | None = None
-        if ts > 0:
-            last_dt = datetime.fromtimestamp(ts, tz=UTC)
-            last_iso = last_dt.isoformat()
-            interval = deps.cfg.general.mirror_refresh_hours
-            next_iso = (last_dt + timedelta(hours=interval)).isoformat()
-        return {
-            "configured": configured,
-            "wiki": wiki,
-            "merged": merged,
-            "last_refresh_at": last_iso,
-            "next_refresh_at": next_iso,
-            "refresh_interval_hours": deps.cfg.general.mirror_refresh_hours,
-        }
-
-    @router.get("/mirrors")
-    def list_mirrors(request: Request):
-        from dataclasses import asdict
-
-        deps = request.app.state.deps
-        rows = deps.mirrors.list_all()
-        return {"mirrors": [asdict(r) for r in rows]}
-
-    @router.post("/mirrors")
-    def add_mirror(payload: dict, request: Request):
-        deps = request.app.state.deps
-        kind = payload.get("kind")
-        url = (payload.get("url") or "").strip()
-        if not kind or not url:
-            raise HTTPException(400, "kind + url required")
-        # SSRF guard: reject loopback / link-local / RFC1918 / non-http schemes
-        # before storing OR probing. assert_safe_url resolves DNS, so a
-        # public hostname that resolves to 127.0.0.1 is also caught.
-        try:
-            assert_safe_url(url)
-        except UnsafeUrlError as e:
-            raise HTTPException(400, f"unsafe mirror URL: {e}") from e
-        try:
-            mid = deps.mirrors.add(kind=kind, url=url, label=payload.get("label"))
-        except Exception as e:
-            raise HTTPException(400, str(e)) from e
-        return {"id": mid}
-
-    @router.post("/mirrors/{mid}/probe")
-    async def probe_mirror(mid: int, request: Request):
-        import asyncio
-
-        from endless_library.probes import probe_http
-
-        deps = request.app.state.deps
-        row = deps.mirrors.get(mid)
-        if not row:
-            raise HTTPException(404)
-        result = await asyncio.to_thread(probe_http, row.url)
-        deps.mirrors.record_probe(
-            mid,
-            ok=result.ok,
-            status=result.status,
-            latency_ms=result.latency_ms,
-            error=result.error,
-        )
-        return {
-            "ok": result.ok,
-            "status": result.status,
-            "latency_ms": result.latency_ms,
-            "error": result.error,
-        }
-
-    @router.post("/mirrors/probe-all")
-    async def probe_all_mirrors(request: Request):
-        import asyncio
-
-        from endless_library.probes import probe_http
-
-        deps = request.app.state.deps
-        rows = deps.mirrors.list_all()
-
-        async def _one(row):
-            r = await asyncio.to_thread(probe_http, row.url)
-            deps.mirrors.record_probe(
-                row.id,
-                ok=r.ok,
-                status=r.status,
-                latency_ms=r.latency_ms,
-                error=r.error,
-            )
-            return {
-                "id": row.id,
-                "url": row.url,
-                "ok": r.ok,
-                "status": r.status,
-                "latency_ms": r.latency_ms,
-                "error": r.error,
-            }
-
-        results = await asyncio.gather(*(_one(r) for r in rows))
-        return {"results": list(results)}
-
-    @router.post("/mirrors/{mid}/toggle")
-    def toggle_mirror(mid: int, request: Request):
-        deps = request.app.state.deps
-        row = deps.mirrors.get(mid)
-        if not row:
-            raise HTTPException(404)
-        deps.mirrors.set_enabled(mid, not row.enabled)
-        return {"ok": True, "enabled": not row.enabled}
-
-    @router.post("/mirrors/{mid}/delete")
-    def delete_mirror(mid: int, request: Request):
-        deps = request.app.state.deps
-        deps.mirrors.delete(mid)
-        return {"ok": True}
-
-    # ---------- scoring ----------
 
     @router.get("/scoring")
     def get_scoring(request: Request):
@@ -2439,27 +2281,29 @@ def register(app: FastAPI) -> None:
             effective_lang = getattr(sc, "language", "en") or "en"
             user_picked_lang = False
 
-        # Resolve scraper set. Default behaviour: Anna's-only (the dominant
-        # source — sub-second response, 80%+ coverage). Multi-source fan-out
-        # is opt-in via explicit ?sources=annas_curl,doab,... because every
-        # extra scraper adds its own external latency and rate-limit risk.
-        # This default reverts the over-eager change from PR #6 which made
-        # every keystroke wait ~9s for the slowest of 7 scrapers.
+        # Resolve scraper set. Default: the four active general/Bengali
+        # catalogs, fanned out in parallel with a tight per-scraper
+        # timeout so one slow source cannot stall the UI. Callers can
+        # narrow with ?sources=kindlebangla_curl,libgen_curl,...
+        _DEFAULT_SEARCH_SCRAPERS = (
+            "kindlebangla_curl",
+            "welib_curl",
+            "libgen_curl",
+            "archive_curl",
+        )
         if sources:
             requested = [s.strip() for s in sources.split(",") if s.strip()]
             scraper_names = [n for n in requested if n in _reg.available()]
         else:
-            scraper_names = ["annas_curl"] if "annas_curl" in _reg.available() else []
+            scraper_names = [n for n in _DEFAULT_SEARCH_SCRAPERS if n in _reg.available()]
         # Cap fan-out at 6 even if user requests more.
         scraper_names = scraper_names[:6]
         if not scraper_names:
             raise HTTPException(503, "no scrapers available for this query")
 
-        # Language-aware query augmentation. Annas lang= filter is a soft
-        # hint that gets mostly ignored; their full-text index works better
-        # when we add the language NAME to the query for non-English picks.
-        # "kriya yoga" + bn -> "kriya yoga bengali" returns far more Bengali
-        # matches than the lang= filter alone (live tested 2026-05-26).
+        # Language-aware query augmentation: general catalogs index
+        # better when the language NAME is in the query for non-English
+        # picks ("kriya yoga" + bn -> "kriya yoga bengali").
         _LANG_NAME = {
             "bn": "bengali",
             "hi": "hindi",
@@ -2490,15 +2334,13 @@ def register(app: FastAPI) -> None:
         ):
             augmented_title = f"{q_clean} {_LANG_NAME[effective_lang]}"
 
-        # Pagination: cap at 10 pages deep, floor at 1. Annas natively
-        # returns ~50 entries per page; biblichor slices to `limit` (default
-        # 25) after dedup + script-filter.
+        # Pagination: cap at 10 pages deep, floor at 1. biblichor slices
+        # to `limit` (default 25) after dedup + script-filter.
         page = max(1, min(int(page), 10))
 
         # Native-script rewrite for Latin queries on non-English langs.
-        # `kriya` + bn -> `ক্রিয়া`; Anna's full-text matches the catalog's
-        # native-script titles literally, so this is what actually finds
-        # native-language books. See search/transliteration.py for why.
+        # `kriya` + bn -> `ক্রিয়া`; Bengali catalogs match native-script
+        # titles literally. See search/transliteration.py for why.
         from endless_library.search.transliteration import transliterate_query
 
         transliterated_title: str | None = None
@@ -2514,8 +2356,8 @@ def register(app: FastAPI) -> None:
                 title=title,
                 author=None,
                 isbn13=None,
-                # Interactive search hits Anna's once. Pipeline-side scraper
-                # iterates the full format ladder (epub->azw3->mobi->pdf), each one
+                # Interactive search is latency-sensitive. Pipeline-side
+                # scrapers iterate the full format ladder (epub->azw3->mobi->pdf), each one
                 # an HTTP call -- fine for batch download where you want any format,
                 # ruinous for keystroke latency. Limit to the user's top choice;
                 # if no epub exists, the SPA can hint that explicitly later.
@@ -2524,16 +2366,15 @@ def register(app: FastAPI) -> None:
                 page=page,
             )
 
-        # Run augmented + transliterated as two distinct Anna's queries.
+        # Run augmented + transliterated as two distinct queries.
         # Dedup happens downstream by md5. If transliteration produced
         # nothing useful, the dual call is a no-op (same query, deduped).
         queries: list[SearchQuery] = [_mk_query(augmented_title)]
         if transliterated_title and transliterated_title != augmented_title:
             queries.append(_mk_query(transliterated_title))
 
-        # Tight per-scraper budget. Anna's typically returns in <1s; 3s gives
-        # slower sources a fair shake without blocking the UI.
-        per_scraper_timeout = 3.0
+        # Tight per-scraper budget so one slow catalog cannot block the UI.
+        per_scraper_timeout = 8.0
         used: list[str] = []
         skipped: list[dict] = []
         merged: list = []
@@ -3115,7 +2956,42 @@ def compute_dashboard_snapshot(db_path, window_hours: int = 24) -> dict:
             for r in rev_rows
         ]
 
-        # ---- 6. Stage timing distributions (last 7d) ----
+        # ---- 6. Pipeline health (idle / failing sources) ----
+        last_delivery_row = conn.execute(
+            "SELECT MAX(sent_at) AS last_sent_at FROM books "
+            "WHERE status IN ('sent', 'kindled') AND sent_at IS NOT NULL"
+        ).fetchone()
+        last_delivery_at = (
+            str(last_delivery_row["last_sent_at"])
+            if last_delivery_row and last_delivery_row["last_sent_at"]
+            else None
+        )
+        # source_accounts.last_error exists from the post-Anna's schema;
+        # guard so snapshots against older DBs still work.
+        sa_cols = {r[1] for r in conn.execute("PRAGMA table_info(source_accounts)")}
+        failing_sources = []
+        if "last_error" in sa_cols:
+            failing_sources = [
+                {
+                    "id": int(r["id"]),
+                    "source": str(r["source"]),
+                    "identifier": str(r["identifier"]),
+                    "last_error": str(r["last_error"]),
+                    "last_error_at": str(r["last_error_at"] or "") or None,
+                    "last_polled_at": str(r["last_polled_at"] or "") or None,
+                }
+                for r in conn.execute(
+                    "SELECT id, source, identifier, last_error, last_error_at, "
+                    "last_polled_at FROM source_accounts "
+                    "WHERE enabled = 1 AND last_error IS NOT NULL ORDER BY id"
+                ).fetchall()
+            ]
+        health = {
+            "last_delivery_at": last_delivery_at,
+            "failing_sources": failing_sources,
+        }
+
+        # ---- 7. Stage timing distributions (last 7d) ----
         # search_to_pick = picked_candidate_id set time approximated by
         #   searched_at -> first download event; pick_to_downloaded =
         #   searched_at -> downloaded_at; downloaded_to_sent =
@@ -3172,6 +3048,7 @@ def compute_dashboard_snapshot(db_path, window_hours: int = 24) -> dict:
         "source_funnel": source_funnel,
         "recent_events": recent_events,
         "stage_timings": stage_timings,
+        "health": health,
     }
     # Back-compat fields so the old SPA build keeps working
     # Back-compat: old SPA expects window_hours-naked dicts under these keys

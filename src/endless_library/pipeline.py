@@ -3,7 +3,8 @@ from __future__ import annotations
 import datetime
 import json
 import logging
-from concurrent.futures import ProcessPoolExecutor, TimeoutError as _CFTimeoutError, as_completed
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import TimeoutError as _CFTimeoutError
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -20,7 +21,6 @@ from endless_library.db.bench_jobs import BenchJobsRepo
 from endless_library.db.books import BookRepo, BookRow
 from endless_library.db.candidates import CandidateRepo
 from endless_library.db.events import EventRepo
-from endless_library.db.mirrors import MirrorRepo
 from endless_library.db.schema import init_db
 from endless_library.db.sources import SourceAccountRepo
 from endless_library.domain.format_router import decide_format_action
@@ -61,9 +61,6 @@ def _worker_process_one(
 
     On crash, log + return "failed" so the parent's accounting stays
     consistent. Each subprocess has its own:
-      - Chromium (via the patchright BrowserPool singleton)
-      - DDG cookie cache (in-memory; shared via /data file flush)
-      - md5 -> URL cache (same)
       - DB connection (SQLite WAL handles concurrent writes)
     """
     try:
@@ -84,8 +81,8 @@ def _worker_process_one(
 
 def _evict_cached_url(scraper, md5: str | None) -> None:
     """Best-effort: tell the scraper to evict its cached partner URL
-    for this md5. AnnasArchivePatchright exposes invalidate_md5; other
-    scrapers may not. Swallow everything so the failure path stays
+    for this md5, if it exposes invalidate_md5. Swallow everything so
+    the failure path stays
     correct even if the scraper has no cache (or invalidation itself
     throws on a corrupt cache file)."""
     if not md5:
@@ -131,15 +128,12 @@ class PipelineDeps:
     sources: SourceAccountRepo
     bench: BenchRunRepo
     bench_jobs: BenchJobsRepo
-    mirrors: MirrorRepo
     bookorbit_service: Any = field(default=None)
     _batch_delivery_mode: bool = field(default=False)
 
     @classmethod
     def build(cls, *, cfg: Config, db_path: Path) -> PipelineDeps:
         init_db(db_path)
-        mirrors = MirrorRepo(db_path)
-        mirrors.seed_curated()  # idempotent
         secrets_dir = Path(cfg.general.books_dir).parent / "secrets"
         bookorbit_service = BookOrbitService(
             cfg=cfg,
@@ -156,7 +150,6 @@ class PipelineDeps:
             sources=SourceAccountRepo(db_path),
             bench=BenchRunRepo(db_path),
             bench_jobs=BenchJobsRepo(db_path),
-            mirrors=mirrors,
             bookorbit_service=bookorbit_service,
         )
 
@@ -213,6 +206,7 @@ def poll_source_account(deps: PipelineDeps, account_id: int) -> int:
             message=f"poll {acct.source} {acct.identifier} failed: {e}",
         )
         log.warning("poll failed for %s: %s", acct.source, e)
+        deps.sources.mark_failed(acct.id, f"{type(e).__name__}: {e}")
         return 0
     for ref in refs:
         existing = deps.books.count()
@@ -330,7 +324,7 @@ def _search_with_strategies(
     # If the best candidate from the first scraper is only good enough
     # for needs_review, we keep going in case a later scraper (welib /
     # libgen / archive / kindlebangla) has the actual book. Without
-    # this, annas returning top=65 with threshold=70 short-circuited
+    # this, a scraper returning top=65 with threshold=70 short-circuited
     # the chain and dumped the book straight into needs_review.
     floor = max(configured_floor, threshold)
     pool: list[Candidate] = []
@@ -565,8 +559,8 @@ def _resolve_and_download(
             deps.events.append(
                 book_id=book.id, kind="download", scraper=s_name, message=f"download failed: {e}"
             )
-            # If the scraper caches the resolved URL (annas_patchright's
-            # md5 -> /d3/ cache), evict it -- this URL just failed, so
+            # If the scraper caches the resolved URL, evict it -- this
+            # URL just failed, so
             # the next retry must walk the full resolve path again
             # instead of replaying the bad URL until the 1h TTL expires.
             _evict_cached_url(scraper, c.md5)

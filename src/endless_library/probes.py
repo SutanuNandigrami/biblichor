@@ -1,4 +1,4 @@
-"""Source / mirror health probes. Mostly HTTP HEAD with timing + status."""
+"""Health probes. Mostly HTTP HEAD with timing + status."""
 
 from __future__ import annotations
 
@@ -6,7 +6,6 @@ import logging
 import socket
 import time
 from dataclasses import dataclass
-from urllib.parse import urlparse
 
 import httpx
 
@@ -131,38 +130,3 @@ def _probe_via_flaresolverr(url: str, *, timeout: float) -> ProbeResult:
     return ProbeResult(url=url, ok=code < 400, status=code, latency_ms=ms)
 
 
-CURATED_MIRRORS: tuple[dict, ...] = (
-    {"kind": "annas", "url": "https://annas-archive.gl", "label": "Anna's Archive (.gl)"},
-    {"kind": "annas", "url": "https://annas-archive.pk", "label": "Anna's Archive (.pk)"},
-    {"kind": "annas", "url": "https://annas-archive.gd", "label": "Anna's Archive (.gd)"},
-    {"kind": "welib", "url": "https://welib.org", "label": "Welib"},
-    # LibGen rotation per shadowlibraries.github.io/DirectDownloads/libgen
-    # — .is/.rs/.st have been flaky for over a year; replaced with the live set.
-    {"kind": "libgen", "url": "https://libgen.li", "label": "LibGen.li"},
-    {"kind": "libgen", "url": "https://libgen.gl", "label": "LibGen.gl"},
-    {"kind": "libgen", "url": "https://libgen.la", "label": "LibGen.la"},
-    {"kind": "libgen", "url": "https://libgen.vg", "label": "LibGen.vg"},
-    {"kind": "libgen", "url": "https://libgen.bz", "label": "LibGen.bz"},
-)
-
-
-# Historical defaults we want auto-disabled (NOT deleted — user may have
-# re-enabled one knowingly). Anything in CURATED_MIRRORS overrides this.
-LEGACY_CURATED: tuple[str, ...] = (
-    "https://libgen.is",
-    "https://libgen.rs",
-    "https://libgen.st",
-)
-
-
-def probe_curated() -> list[tuple[dict, ProbeResult]]:
-    """Probe every curated mirror once. Returns list of (entry, result)."""
-    out: list[tuple[dict, ProbeResult]] = []
-    for entry in CURATED_MIRRORS:
-        result = probe_http(entry["url"])
-        out.append((entry, result))
-    return out
-
-
-def host(url: str) -> str:
-    return urlparse(url).netloc

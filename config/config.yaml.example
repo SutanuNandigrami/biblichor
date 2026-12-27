@@ -2,17 +2,12 @@ general:
   poll_interval_minutes: 60
   process_interval_minutes: 10
   retry_interval_hours: 6
-  mirror_refresh_hours: 6
   retention_hour_utc: 3
   retention_keep_events: 50000
   retention_keep_events_days: 90
   retention_keep_bench_per_scraper: 200
   max_attempts: 5
-  # Process N pending books concurrently per tick via ProcessPoolExecutor.
-  # 1 = pre-PR sequential behaviour. Each extra worker has its own
-  # Chromium (~150 MB RAM). Bench at 2026-06-16 showed workers=2 cuts
-  # wallclock ~50% with annas tolerating concurrent /slow_download
-  # requests. Don't raise above 3 without watching OCI memory.
+  # Process N pending books concurrently per tick (ProcessPoolExecutor).
   parallel_books: 1
   books_dir: /data/books
   log_level: INFO
@@ -56,26 +51,12 @@ calibre:
   conversion_timeout_seconds: 300
 scrapers:
   order:
-  - annas_curl
-  - annas_flaresolverr
-  - annas_cloakbrowser
-  - annas_patchright
+  - kindlebangla_curl
   - welib_curl
   - welib_playwright
   - libgen_curl
   - archive_curl
-  - kindlebangla_curl
   enabled:
-    annas_curl: true
-    annas_flaresolverr: true
-    annas_playwright: false
-    annas_cloakbrowser: true
-    # annas_patchright drives stealth-Chromium (patchright) to bypass
-    # the DDoS-Guard challenge annas-archive.gl deployed on
-    # /slow_download/. The browser launch is ~150 MB RAM + ~20 s per
-    # book — keep it ordered AFTER the cheaper annas variants so it
-    # only fires when those return None.
-    annas_patchright: true
     welib_curl: true
     welib_playwright: true
     libgen_curl: true
@@ -95,20 +76,6 @@ scrapers:
   request_delay_seconds: 6.0
   slow_download_timeout_seconds: 180
   flaresolverr_url: http://flaresolverr:8191/v1
-  # Route Anna's onion fallback through the Tor sidecar. Enable via
-  # `docker compose --profile tor up -d` and flip tor_enabled to true.
-  # NOTE (2026-06-16 probe): Anna's currently only advertises a *torrents*
-  # onion (c5tbehd6apsmqyf5p4cfgky2njxd3tz37nrpt7qur6p7rczsuakqxkqd.onion)
-  # and that host was unreachable through the Tor sidecar (DDG/sanity onion
-  # responded fine, so tor itself is healthy). No main-site onion exists at
-  # the moment, so flipping this on does nothing useful. The plumbing stays
-  # in place for if/when Anna's brings one back up.
-  tor_enabled: false
-  tor_proxy_url: socks5h://tor:9050
-  annas_mirrors:
-  - https://annas-archive.gl
-  - https://annas-archive.pk
-  - https://annas-archive.gd
   # Paste the full Cookie: header from a logged-in welib.org browser session.
   # Enables /fast_download/ path. Leave null when not using welib auth.
   welib_auth_cookie: null

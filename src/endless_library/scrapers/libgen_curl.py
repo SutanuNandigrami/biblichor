@@ -33,7 +33,6 @@ class LibgenCurl:
         self.cfg = cfg
         self.bucket = TokenBucket(capacity=6, period_seconds=60)
         self._http_get = http_get
-        # Use cfg.annas_mirrors if it has libgen entries, else hard-coded list
         self._mirrors = list(LIBGEN_MIRRORS)
         self._mirror_idx = 0
         # Helper accessor

@@ -92,7 +92,7 @@ def queries_for_scraper(
     """Subset of `queries` this scraper should be benched against.
 
     - If `scraper` has no entry in `corpus_tags`, it gets every query
-      (general-purpose backends like annas_curl / libgen / zlib).
+      (general-purpose backends like libgen / zlib).
     - If it does, only queries whose tags intersect the scraper's
       accepted tags are kept (e.g. kindlebangla_curl gets only bn
       queries, gutendex gets only PD queries).

@@ -3,11 +3,6 @@ from __future__ import annotations
 from typing import Any
 
 from endless_library.config import ScrapersCfg
-from endless_library.scrapers.annas_cloakbrowser import AnnasArchiveCloakBrowser
-from endless_library.scrapers.annas_curl import AnnasArchiveCurl
-from endless_library.scrapers.annas_flaresolverr import AnnasArchiveFlareSolverr
-from endless_library.scrapers.annas_patchright import AnnasArchivePatchright
-from endless_library.scrapers.annas_playwright import AnnasArchivePlaywright
 from endless_library.scrapers.archive_curl import ArchiveOrgCurl
 
 # Phase 6w.6 — BDeBooks Bengali source
@@ -32,11 +27,6 @@ from endless_library.scrapers.wikisource import Wikisource
 from endless_library.scrapers.zlib_singlelogin import ZlibSingleLogin
 
 _REGISTRY = {
-    "annas_curl": AnnasArchiveCurl,
-    "annas_flaresolverr": AnnasArchiveFlareSolverr,
-    "annas_playwright": AnnasArchivePlaywright,
-    "annas_patchright": AnnasArchivePatchright,
-    "annas_cloakbrowser": AnnasArchiveCloakBrowser,
     "welib_curl": WelibCurl,
     "welib_playwright": WelibPlaywright,
     "libgen_curl": LibgenCurl,
@@ -68,19 +58,6 @@ _SCRAPER_TO_CFG_KEY: dict[str, str] = {
     "bdebooks": "bdebooks",
 }
 
-# Maps scraper name → Open Slum site key for upstream-health lookups.
-SCRAPER_TO_OPEN_SLUM_SITE: dict[str, str] = {
-    "annas_curl": "annas_archive",
-    "annas_flaresolverr": "annas_archive",
-    "annas_playwright": "annas_archive",
-    "annas_patchright": "annas_archive",
-    "annas_cloakbrowser": "annas_archive",
-    "libgen_curl": "libgen",
-    "zlib_singlelogin": "zlibrary",
-    "welib_curl": "welib",
-    "welib_playwright": "welib",
-}
-
 
 def available() -> list[str]:
     return list(_REGISTRY.keys())
@@ -102,7 +79,7 @@ def enabled_order(cfg: ScrapersCfg) -> list[str]:
 
 # Strategies that natively serve non-Latin (esp. Bengali) catalogs. When the
 # query title is non-Latin, we promote these to the head of the iteration
-# order so we don't waste a roundtrip through Anna's English-fallback noise.
+# order so Bengali catalogs answer before general-purpose ones.
 _NON_LATIN_PRIORITY = ("kindlebangla_curl", "bdebooks")
 
 

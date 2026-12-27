@@ -2,7 +2,6 @@
 RFC1918 / metadata endpoints when accepting third-party URLs.
 
 We accept URLs from two surfaces:
-  - /api/mirrors POST body (user-typed in dashboard)
   - mirror.url field forwarded to probe_http(...)
 
 Both are exploitable as SSRF if we don't validate: an attacker who can

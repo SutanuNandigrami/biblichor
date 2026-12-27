@@ -1,7 +1,7 @@
 [project]
 name = "biblichor"
 version = "0.1.0"
-description = "Self-hosted Goodreads/Hardcover -> Anna's Archive -> Kindle automation"
+description = "Self-hosted reading-list -> book sources -> Kindle automation"
 requires-python = ">=3.12"
 dependencies = [
   "fastapi>=0.110",

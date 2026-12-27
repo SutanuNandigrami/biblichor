@@ -313,7 +313,7 @@ class BookRepo:
         rounds all yield zero viable candidates — the book is
         effectively unfindable, so we stop retrying and let the user
         retry manually (via /retry which clears state) or via a future
-        cycle if the mirrors change.
+        cycle if sources change.
         """
         with self._connect() as conn:
             conn.execute(

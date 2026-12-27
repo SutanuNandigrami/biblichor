@@ -14,10 +14,10 @@ Scraper routing summary
 -----------------------
 make_client() is used by: anubis solver path, HathiTrust, DOAB, BDeBooks,
 mobilism_books, the migrated sub-methods of archive_curl/kindlebangla_curl/
-welib_curl, and the cf-bypass client (NOT -- cf-bypass uses raw httpx).
+welib_curl.
 
-PD scrapers (gutendex, standard_ebooks, oapen_doab, wikisource) and the
-async slow_servers probe in annas_curl still use httpx -- they do not benefit
+PD scrapers (gutendex, standard_ebooks, oapen_doab, wikisource) still
+use httpx -- they do not benefit
 from TLS fingerprint impersonation and their respx-based tests would break.
 """
 

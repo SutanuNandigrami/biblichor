@@ -40,6 +40,8 @@ class Candidate:
     """A search result before it's stored in the DB."""
 
     provider: Literal[
+        # "annas" rows are historical (Anna's Archive shut down
+        # Dec 2026); they stay readable but can no longer be picked.
         "annas",
         "welib",
         "libgen",

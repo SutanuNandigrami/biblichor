@@ -12,19 +12,15 @@ class GeneralCfg(BaseModel):
     poll_interval_minutes: int = 60
     process_interval_minutes: int = 10
     retry_interval_hours: int = 6
-    mirror_refresh_hours: int = 6
     retention_hour_utc: int = 3  # daily DB prune (events + bench history)
     retention_keep_events: int = 50_000  # max rows to keep in `events`
     retention_keep_events_days: int = 90  # OR drop older than this, whichever cuts more
     retention_keep_bench_per_scraper: int = 200
     max_attempts: int = 5
     # When > 1, process_queue runs that many books concurrently per
-    # tick via ProcessPoolExecutor (each worker has its own Chromium
-    # for annas_patchright). Default 1 = pre-PR behaviour. Each extra
-    # worker costs ~150 MB RAM (a Chromium process). Bench at
-    # 2026-06-16 showed workers=2 -> ~50% wallclock with annas
-    # tolerating concurrent slow_download requests cleanly. Don't
-    # raise above 3 without watching OCI memory + annas rate limits.
+    # tick via ProcessPoolExecutor. Default 1 = sequential. Browser
+    # scrapers (welib_playwright) make each extra worker cost
+    # ~150 MB RAM; don't raise above 3 without watching memory.
     parallel_books: int = 1
     books_dir: str = "/data/books"
     log_level: str = "INFO"
@@ -155,12 +151,6 @@ class ScrapersCfg(BaseModel):
     request_delay_seconds: float = 6.0
     slow_download_timeout_seconds: int = 180
     flaresolverr_url: str = "http://flaresolverr:8191/v1"
-    # Phase 6s.6: route Anna's onion fallback through the optional
-    # torproxy sidecar at tor:9050. Off by default; opt in via
-    # `docker compose --profile tor up -d` + setting this flag.
-    tor_enabled: bool = False
-    tor_proxy_url: str = "socks5h://tor:9050"
-    annas_mirrors: list[str] = Field(default_factory=list)
     # Optional Welib auth cookie. Paste as the literal Cookie: header value
     # the browser would send after logging into welib.org
     # (e.g. 'session_id=abc; user_id=42'). Stored as a secret in .env, never
