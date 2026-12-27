@@ -92,7 +92,7 @@ function kindTone(kind: string): 'success' | 'warning' | 'danger' | 'info' | 'mu
 </script>
 
 <template>
-  <div class="p-4 md:p-6 pb-24 md:pb-6 space-y-3 h-[100dvh] flex flex-col">
+  <div class="p-4 md:p-6 space-y-3 h-[70dvh] flex flex-col">
     <div class="flex items-center gap-3 flex-wrap">
       <h2 class="text-xl font-semibold tracking-tight">Logs</h2>
       <Badge variant="muted">{{ filtered.length }}</Badge>

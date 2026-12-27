@@ -498,7 +498,16 @@ def register(app: FastAPI) -> None:
             if not book:
                 skipped += 1
                 continue
-            if book.picked_candidate_id is None:
+            picked = (
+                deps.cands.get_by_id(book.picked_candidate_id)
+                if book.picked_candidate_id is not None
+                else None
+            )
+            if book.picked_candidate_id is None or (
+                picked is not None and picked.provider == "annas"
+            ):
+                # No pick, or a historical Anna's pick (dead since the
+                # Dec 2026 shutdown): full re-search.
                 deps.books.reset_for_research(bid)
                 deps.cands.clear_for_book(bid)
                 deps.events.append(
@@ -881,8 +890,12 @@ def register(app: FastAPI) -> None:
         stats = {n: deps.bench.success_rate(scraper=n) for n in all_names}
         return {
             "available": all_names,
-            "order": deps.cfg.scrapers.order,
-            "enabled": deps.cfg.scrapers.enabled,
+            # Filter stale names (e.g. annas_* in a pre-revamp config)
+            # so the UI never renders scrapers that no longer exist.
+            "order": [n for n in deps.cfg.scrapers.order if n in all_names],
+            "enabled": {
+                n: v for n, v in deps.cfg.scrapers.enabled.items() if n in all_names
+            },
             "success_rates_30d": stats,
             # Phase 6v.4: differentiate "0% — never tested" from "0% — broken"
             "ever_run": ever_run,
@@ -910,7 +923,10 @@ def register(app: FastAPI) -> None:
         order = payload.get("order") or []
         if not isinstance(order, list):
             raise HTTPException(400, "order must be a list")
-        deps.cfg.scrapers.order = [str(x) for x in order]
+        from endless_library.scrapers import registry
+
+        known = set(registry.available())
+        deps.cfg.scrapers.order = [str(x) for x in order if str(x) in known]
         save_config(deps.cfg, request.app.state.config_path)
         return {"ok": True, "order": deps.cfg.scrapers.order}
 
