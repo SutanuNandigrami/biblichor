@@ -15,9 +15,8 @@ from endless_library.pipeline import PipelineDeps
 @pytest.fixture
 def client(tmp_path: Path):
     cfg = Config()
-    cfg.scrapers.order = ["annas_curl"]
-    cfg.scrapers.enabled = {"annas_curl": True}
-    cfg.scrapers.annas_mirrors = ["https://annas-archive.gl"]
+    cfg.scrapers.order = ["libgen_curl"]
+    cfg.scrapers.enabled = {"libgen_curl": True}
     cfg.smtp.host = "127.0.0.1"
     cfg.kindle.recipient = "me@kindle.com"
     db = tmp_path / "library.db"
@@ -40,9 +39,8 @@ def test_healthz(client):
     from endless_library.config import Config, save_config
 
     cfg = Config()
-    cfg.scrapers.order = ["annas_curl"]
-    cfg.scrapers.enabled = {"annas_curl": True}
-    cfg.scrapers.annas_mirrors = ["https://annas-archive.gl"]
+    cfg.scrapers.order = ["libgen_curl"]
+    cfg.scrapers.enabled = {"libgen_curl": True}
     cfg.smtp.host = "127.0.0.1"
     cfg.kindle.recipient = "me@kindle.com"
     # reuse the same deps + db so we don't reinit
@@ -108,7 +106,8 @@ def test_list_scrapers(client):
     r = c.get("/api/scrapers")
     assert r.status_code == 200
     body = r.json()
-    assert "annas_curl" in body["available"]
+    assert "libgen_curl" in body["available"]
+    assert not any(n.startswith("annas_") for n in body["available"])
 
 
 def test_settings_round_trip(client):
@@ -141,7 +140,7 @@ def test_setup_status(client):
 def _insert_candidate(deps, bid: int, md5: str, title: str) -> int:
     return deps.cands.insert(
         book_id=bid,
-        provider="annas",
+        provider="welib",
         md5=md5,
         title=title,
         author=None,
@@ -152,7 +151,7 @@ def _insert_candidate(deps, bid: int, md5: str, title: str) -> int:
         publisher=None,
         edition_hints="",
         score=100.0,
-        detail_url=f"https://annas-archive.gl/md5/{md5}",
+        detail_url=f"https://welib.org/md5/{md5}",
         raw_json="{}",
     )
 
@@ -330,3 +329,65 @@ def test_bulk_retry_download_falls_back_to_research_when_no_pick(client):
     assert body["redownload"] == 0
     assert body["research_fallback"] == 1
     assert deps.books.get(bid).status == "queued"
+
+
+def test_pick_rejects_historical_annas_candidate(client):
+    """Anna's Archive shut down in Dec 2026: historical candidates stay
+    readable but picking one must fail clearly instead of queueing a
+    dead download."""
+    c, deps = client
+    bid = deps.books.upsert(
+        title="Old Pick", author=None, isbn13=None, source="manual", source_id="m-annas"
+    )
+    cid = deps.cands.insert(
+        book_id=bid,
+        provider="annas",
+        md5="c" * 32,
+        title="Old Pick",
+        author=None,
+        language=None,
+        format="epub",
+        filesize_bytes=1000,
+        year=None,
+        publisher=None,
+        edition_hints="",
+        score=90.0,
+        detail_url="https://annas-archive.gl/md5/" + "c" * 32,
+        raw_json="{}",
+    )
+    r = c.post(f"/api/books/{bid}/pick/{cid}")
+    assert r.status_code == 409
+    assert "shut down" in r.json()["detail"]
+
+
+def test_retry_download_with_annas_pick_falls_back_to_research(client):
+    c, deps = client
+    bid = deps.books.upsert(
+        title="Stuck", author=None, isbn13=None, source="manual", source_id="m-stuck"
+    )
+    cid = deps.cands.insert(
+        book_id=bid,
+        provider="annas",
+        md5="d" * 32,
+        title="Stuck",
+        author=None,
+        language=None,
+        format="epub",
+        filesize_bytes=1000,
+        year=None,
+        publisher=None,
+        edition_hints="",
+        score=90.0,
+        detail_url="https://annas-archive.gl/md5/" + "d" * 32,
+        raw_json="{}",
+    )
+    from endless_library.db.schema import connect
+
+    with connect(deps.db_path) as conn:
+        conn.execute(
+            "UPDATE books SET picked_candidate_id=?, status='failed' WHERE id=?", (cid, bid)
+        )
+    r = c.post(f"/api/books/{bid}/retry-download")
+    assert r.status_code == 200, r.text
+    assert r.json()["mode"] == "research"
+    assert deps.books.get(bid).picked_candidate_id is None

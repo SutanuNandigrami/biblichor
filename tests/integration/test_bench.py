@@ -4,13 +4,12 @@ from pathlib import Path
 
 from endless_library.bench import format_table, load_queries, run_bench
 from endless_library.config import Config, ScoringCfg, ScrapersCfg
+from endless_library.domain.models import Candidate, DownloadHandle
 from endless_library.scrapers import registry
-from endless_library.scrapers.annas_curl import AnnasArchiveCurl
 from endless_library.scrapers.libgen_curl import LibgenCurl
 from endless_library.scrapers.welib_curl import WelibCurl
 
 BENCH_FILE = Path(__file__).resolve().parents[2] / "bench" / "queries.yaml"
-FIX = Path(__file__).resolve().parents[1] / "fixtures" / "annas"
 
 
 def test_load_queries():
@@ -20,21 +19,43 @@ def test_load_queries():
     assert 0 in quick
 
 
-def test_run_bench_with_fake_scrapers(monkeypatch, tmp_path):
-    html = (FIX / "search_pragmatic.html").read_text()
+class _FakeScraper:
+    name = "libgen_curl"
+    provider = "libgen"
 
-    def fake_get(url, *, headers):
-        return 200, html
+    def search(self, query):
+        return [
+            Candidate(
+                provider="libgen",
+                md5="a" * 32,
+                title=query.title,
+                author=query.author,
+                language="en",
+                format="epub",
+                filesize_bytes=2_300_000,
+                year=2019,
+                publisher=None,
+                edition_hints="",
+                detail_url="https://libgen.li/ads.php?md5=" + "a" * 32,
+                raw={"isbns": [query.isbn13] if query.isbn13 else []},
+            )
+        ]
+
+    def resolve_cdn(self, candidate):
+        return DownloadHandle(url="https://cdn.example.invalid/book.epub", headers={})
+
+
+def test_run_bench_with_fake_scrapers(monkeypatch, tmp_path):
 
     # Patch the registry temporarily so that build() returns scrapers using our fake http
     original_build = registry.build
 
     def patched_build(name, cfg, **kwargs):
-        if name == "annas_curl":
-            return AnnasArchiveCurl(cfg, http_get=fake_get)
+        if name == "libgen_curl":
+            return _FakeScraper()
         if name == "welib_curl":
             return WelibCurl(cfg, http_get=lambda u, *, headers: (200, ""))
-        if name == "libgen_curl":
+        if name == "archive_curl":
             return LibgenCurl(cfg, http_get=lambda u, *, headers: (200, ""))
         return original_build(name, cfg, **kwargs)
 
@@ -43,9 +64,8 @@ def test_run_bench_with_fake_scrapers(monkeypatch, tmp_path):
 
     cfg = Config(
         scrapers=ScrapersCfg(
-            order=["annas_curl", "welib_curl", "libgen_curl"],
-            enabled={"annas_curl": True, "welib_curl": True, "libgen_curl": True},
-            annas_mirrors=["https://annas-archive.gl"],
+            order=["libgen_curl", "welib_curl", "archive_curl"],
+            enabled={"libgen_curl": True, "welib_curl": True, "archive_curl": True},
             request_delay_seconds=0,
             format_priority=["epub", "pdf"],
             language="en",
@@ -56,9 +76,9 @@ def test_run_bench_with_fake_scrapers(monkeypatch, tmp_path):
     outcomes = run_bench(cfg, qs[:1])
     # 3 strategies x 1 query = 3 outcomes
     assert len(outcomes) == 3
-    annas_outs = [o for o in outcomes if o.scraper == "annas_curl"]
-    assert annas_outs[0].success is True
-    assert annas_outs[0].candidates >= 1
+    libgen_outs = [o for o in outcomes if o.scraper == "libgen_curl"]
+    assert libgen_outs[0].success is True
+    assert libgen_outs[0].candidates >= 1
 
 
 def test_format_table_renders():
@@ -67,7 +87,7 @@ def test_format_table_renders():
     out = format_table(
         [
             BenchOutcome(
-                scraper="annas_curl",
+                scraper="libgen_curl",
                 query="X",
                 success=True,
                 duration_ms=120,
@@ -75,7 +95,7 @@ def test_format_table_renders():
                 matched_isbn=True,
             ),
             BenchOutcome(
-                scraper="annas_curl",
+                scraper="libgen_curl",
                 query="Y",
                 success=False,
                 duration_ms=900,
@@ -85,5 +105,5 @@ def test_format_table_renders():
             ),
         ]
     )
-    assert "annas_curl" in out
+    assert "libgen_curl" in out
     assert "Avg ms" in out

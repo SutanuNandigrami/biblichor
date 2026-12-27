@@ -21,7 +21,7 @@ from endless_library.pipeline import _search_with_strategies
 
 def _cand(md5: str, score_signal_title: str, fmt: str = "epub", size: int = 2_000_000) -> Candidate:
     return Candidate(
-        provider="annas",
+        provider="welib",
         md5=md5,
         title=score_signal_title,
         author=None,
@@ -31,7 +31,7 @@ def _cand(md5: str, score_signal_title: str, fmt: str = "epub", size: int = 2_00
         year=None,
         publisher=None,
         edition_hints="",
-        detail_url=f"https://annas-archive.gl/md5/{md5}",
+        detail_url=f"https://welib.org/md5/{md5}",
         raw={"isbns": []},
     )
 
@@ -40,9 +40,9 @@ def _make_deps(tmp_path):
     from endless_library.pipeline import PipelineDeps
 
     cfg = Config()
-    cfg.scrapers.order = ["annas_curl", "libgen_curl", "archive_curl"]
+    cfg.scrapers.order = ["welib_curl", "libgen_curl", "archive_curl"]
     cfg.scrapers.enabled = {
-        "annas_curl": True,
+        "welib_curl": True,
         "libgen_curl": True,
         "archive_curl": True,
     }
@@ -67,7 +67,7 @@ def test_chain_stops_when_first_scraper_clears_floor(tmp_path):
     deps = _make_deps(tmp_path)
     book = _insert_book(deps)
 
-    # annas_curl returns the actual book with ISBN match -> easily clears 60
+    # welib_curl returns the actual book with ISBN match -> easily clears 60
     perfect = _cand("a" * 32, "The Pragmatic Programmer")
     perfect = replace(perfect, raw={"isbns": ["9780135957059"]})
 
@@ -75,19 +75,19 @@ def test_chain_stops_when_first_scraper_clears_floor(tmp_path):
 
     def fake_build(name, cfg, **kw):
         scraper = MagicMock()
-        if name == "annas_curl":
+        if name == "welib_curl":
             scraper.search.return_value = [perfect]
         else:
             libgen_called(name)
             scraper.search.return_value = []
-        scraper.provider = "annas" if name == "annas_curl" else name
+        scraper.provider = "welib" if name == "welib_curl" else name
         return scraper
 
     with patch("endless_library.scrapers.registry.build", side_effect=fake_build):
         cands, last = _search_with_strategies(deps, book)
 
     assert len(cands) == 1
-    assert last == "annas_curl"
+    assert last == "welib_curl"
     # libgen / archive must NOT have been built when annas cleared the floor
     libgen_called.assert_not_called()
 
@@ -109,7 +109,7 @@ def test_chain_falls_through_when_top_is_below_floor(tmp_path):
     def fake_build(name, cfg, **kw):
         scraper = MagicMock()
         calls.append(name)
-        if name == "annas_curl":
+        if name == "welib_curl":
             scraper.search.return_value = garbage
         elif name == "libgen_curl":
             scraper.search.return_value = [real]
@@ -120,9 +120,9 @@ def test_chain_falls_through_when_top_is_below_floor(tmp_path):
     with patch("endless_library.scrapers.registry.build", side_effect=fake_build):
         cands, last = _search_with_strategies(deps, book)
 
-    # Both annas and libgen got tried; archive did NOT because libgen cleared
+    # Both welib and libgen got tried; archive did NOT because libgen cleared
     # the floor at score ~95 (ISBN match alone is 35 + title + format + lang).
-    assert "annas_curl" in calls
+    assert "welib_curl" in calls
     assert "libgen_curl" in calls
     assert "archive_curl" not in calls
     # And the libgen result is in the pool
@@ -147,7 +147,7 @@ def test_chain_runs_to_exhaustion_when_no_scraper_clears(tmp_path):
         cands, _last = _search_with_strategies(deps, book)
 
     # All three scrapers attempted
-    assert calls == ["annas_curl", "libgen_curl", "archive_curl"]
+    assert calls == ["welib_curl", "libgen_curl", "archive_curl"]
     # Pool has unique candidates from all three (md5s collide so dedup keeps 2)
     md5s = {c.md5 for c in cands}
     assert len(md5s) == 2
@@ -157,14 +157,14 @@ def test_chain_dedupes_by_md5_across_scrapers(tmp_path):
     deps = _make_deps(tmp_path)
     book = _insert_book(deps)
     same_md5 = "f" * 32
-    annas_dup = _cand(same_md5, "Junk Title 1")
+    welib_dup = _cand(same_md5, "Junk Title 1")
     libgen_dup = replace(_cand(same_md5, "Junk Title 2"), provider="libgen")
-    annas_dup = replace(annas_dup, raw={"isbns": []})
+    welib_dup = replace(welib_dup, raw={"isbns": []})
 
     def fake_build(name, cfg, **kw):
         scraper = MagicMock()
-        if name == "annas_curl":
-            scraper.search.return_value = [annas_dup]
+        if name == "welib_curl":
+            scraper.search.return_value = [welib_dup]
         elif name == "libgen_curl":
             scraper.search.return_value = [libgen_dup]
         else:
@@ -188,9 +188,9 @@ def test_chain_scraper_exception_continues_to_next(tmp_path):
     good = replace(good, raw={"isbns": ["9780135957059"]})
 
     def fake_build(name, cfg, **kw):
-        if name == "annas_curl":
+        if name == "welib_curl":
             scraper = MagicMock()
-            scraper.search.side_effect = RuntimeError("annas down")
+            scraper.search.side_effect = RuntimeError("welib down")
             return scraper
         scraper = MagicMock()
         scraper.search.return_value = [good] if name == "libgen_curl" else []
@@ -211,7 +211,7 @@ def test_chain_uses_non_latin_floor(tmp_path):
     bengali = _insert_book(deps, title="কাঁটায়-কাঁটায় ৬", author="Narayan Sanyal", isbn13=None)
     # A same-script candidate that should score ~45 (title 25*2 + format 10 + filesize 5 = 65)
     cand = Candidate(
-        provider="annas",
+        provider="welib",
         md5="a" * 32,
         title="কাঁটায়-কাঁটায় ৬",
         author=None,
@@ -221,7 +221,7 @@ def test_chain_uses_non_latin_floor(tmp_path):
         year=None,
         publisher=None,
         edition_hints="",
-        detail_url="https://annas-archive.gl/md5/aaa",
+        detail_url="https://welib.org/md5/aaa",
         raw={"isbns": []},
     )
 
@@ -230,13 +230,13 @@ def test_chain_uses_non_latin_floor(tmp_path):
     def fake_build(name, cfg, **kw):
         calls.append(name)
         scraper = MagicMock()
-        scraper.search.return_value = [cand] if name == "annas_curl" else []
+        scraper.search.return_value = [cand] if name == "welib_curl" else []
         return scraper
 
     with patch("endless_library.scrapers.registry.build", side_effect=fake_build):
         cands, last = _search_with_strategies(deps, bengali)
 
-    # Bengali floor (40) is cleared by score ~50+, so only annas runs
-    assert calls == ["annas_curl"]
-    assert last == "annas_curl"
+    # Bengali floor (40) is cleared by score ~50+, so only welib runs
+    assert calls == ["welib_curl"]
+    assert last == "welib_curl"
     assert len(cands) == 1

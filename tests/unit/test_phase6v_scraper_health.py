@@ -31,17 +31,17 @@ def test_ever_run_false_when_no_rows(tmp_path: Path):
     db = tmp_path / "x.db"
     init_db(db)
     repo = BenchRunRepo(db)
-    assert repo.ever_run(scraper="annas_curl") is False
-    assert repo.last_run_at(scraper="annas_curl") is None
+    assert repo.ever_run(scraper="libgen_curl") is False
+    assert repo.last_run_at(scraper="libgen_curl") is None
 
 
 def test_ever_run_true_after_single_record(tmp_path: Path):
     db = tmp_path / "x.db"
     init_db(db)
     repo = BenchRunRepo(db)
-    repo.record(scraper="annas_curl", query="Sapiens", success=True, duration_ms=100)
-    assert repo.ever_run(scraper="annas_curl") is True
-    assert repo.last_run_at(scraper="annas_curl") is not None
+    repo.record(scraper="libgen_curl", query="Sapiens", success=True, duration_ms=100)
+    assert repo.ever_run(scraper="libgen_curl") is True
+    assert repo.last_run_at(scraper="libgen_curl") is not None
     # Other scrapers still false
     assert repo.ever_run(scraper="kindlebangla_curl") is False
 
@@ -66,8 +66,8 @@ def _build_app(db_path: Path) -> FastAPI:
     app = FastAPI()
     cfg = SimpleNamespace(
         scrapers=ScrapersCfg(
-            order=["annas_curl", "kindlebangla_curl"],
-            enabled={"annas_curl": True, "kindlebangla_curl": True, "welib_curl": False},
+            order=["libgen_curl", "kindlebangla_curl"],
+            enabled={"libgen_curl": True, "kindlebangla_curl": True, "welib_curl": False},
         ),
         general=SimpleNamespace(books_dir="/tmp/books"),
         smtp=SimpleNamespace(daily_cap=80),
@@ -99,12 +99,12 @@ def test_list_scrapers_includes_never_tested_in_chain_corpus_tags(tmp_path: Path
         assert key in body, f"/api/scrapers missing Phase 6v.4 field: {key}"
     assert "kindlebangla_curl" in body["ever_run"]
     assert body["ever_run"]["kindlebangla_curl"] is False  # nothing recorded yet
-    assert body["in_chain"]["annas_curl"] is True  # in order + enabled
+    assert body["in_chain"]["libgen_curl"] is True  # in order + enabled
     assert body["in_chain"]["welib_curl"] is False  # enabled=false
     # corpus_tags loaded from queries.yaml: kindlebangla_curl is
-    # specialised, annas_curl is general (empty list).
+    # specialised, libgen_curl is general (empty list).
     assert body["corpus_tags"]["kindlebangla_curl"] == ["kindlebangla"]
-    assert body["corpus_tags"]["annas_curl"] == []
+    assert body["corpus_tags"]["libgen_curl"] == []
 
 
 def test_list_scrapers_ever_run_flips_after_record(tmp_path: Path):
@@ -113,11 +113,11 @@ def test_list_scrapers_ever_run_flips_after_record(tmp_path: Path):
     app = _build_app(db)
     client = TestClient(app)
     repo = BenchRunRepo(db)
-    repo.record(scraper="annas_curl", query="x", success=True)
+    repo.record(scraper="libgen_curl", query="x", success=True)
 
     r = client.get("/api/scrapers")
     body = r.json()
-    assert body["ever_run"]["annas_curl"] is True
+    assert body["ever_run"]["libgen_curl"] is True
     assert body["ever_run"]["kindlebangla_curl"] is False
 
 
@@ -143,7 +143,7 @@ def test_test_now_runs_one_query_and_records_outcome(tmp_path: Path):
     client = TestClient(app)
 
     fake_outcome = BenchOutcome(
-        scraper="annas_curl",
+        scraper="libgen_curl",
         query="The Pragmatic Programmer",
         success=True,
         duration_ms=42,
@@ -155,10 +155,10 @@ def test_test_now_runs_one_query_and_records_outcome(tmp_path: Path):
     # is the right target. queries_for_scraper is imported inside the
     # function — it's not patched here because it just filters queries.
     with patch.object(api_mod, "run_bench", return_value=[fake_outcome]):
-        r = client.post("/api/scrapers/annas_curl/test_now")
+        r = client.post("/api/scrapers/libgen_curl/test_now")
     assert r.status_code == 200
     body = r.json()
-    assert body["outcome"]["scraper"] == "annas_curl"
+    assert body["outcome"]["scraper"] == "libgen_curl"
     assert body["outcome"]["success"] is True
     assert body["outcome"]["duration_ms"] == 42
 

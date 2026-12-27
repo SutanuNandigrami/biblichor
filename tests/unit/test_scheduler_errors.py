@@ -170,11 +170,11 @@ def test_scheduler_success_does_not_fire_listener(tmp_path):
 
 def test_scheduler_jobs_still_registered_after_listener(tmp_path):
     """Make sure adding the listener didn't break job registration. All
-    the original system jobs (poll, process, retry, summary, mirrors,
+    the original system jobs (poll, process, retry, summary,
     retention) must still be present."""
     cfg, deps = _make_deps(tmp_path)
     sched = build_scheduler_with_deps(cfg, deps)
     job_ids = {j.id for j in sched.get_jobs()}
-    # process / retry / summary / mirrors_refresh / retention are unconditional
-    for expected in ("process", "retry", "summary", "mirrors_refresh", "retention"):
+    # process / retry / summary / retention are unconditional
+    for expected in ("process", "retry", "summary", "retention"):
         assert expected in job_ids, f"job {expected!r} missing"

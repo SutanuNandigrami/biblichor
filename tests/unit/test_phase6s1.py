@@ -218,7 +218,7 @@ def test_pd_book_promotes_standard_ebooks_first():
 
     cfg = ScrapersCfg(
         order=[
-            "annas_curl",
+            "libgen_curl",
             "welib_curl",
             "libgen_curl",
             "gutendex",
@@ -227,7 +227,7 @@ def test_pd_book_promotes_standard_ebooks_first():
             "wikisource",
         ],
         enabled={
-            "annas_curl": True,
+            "libgen_curl": True,
             "welib_curl": True,
             "libgen_curl": True,
             "gutendex": True,
@@ -243,7 +243,7 @@ def test_pd_book_promotes_standard_ebooks_first():
         "wikisource",
         "oapen_doab",
     ]
-    assert "annas_curl" in promoted[4:]
+    assert "libgen_curl" in promoted[4:]
 
 
 def test_non_pd_book_uses_existing_order():
@@ -251,8 +251,8 @@ def test_non_pd_book_uses_existing_order():
     from endless_library.scrapers.registry import pd_aware_order
 
     cfg = ScrapersCfg(
-        order=["annas_curl", "welib_curl"],
-        enabled={"annas_curl": True, "welib_curl": True},
+        order=["libgen_curl", "welib_curl"],
+        enabled={"libgen_curl": True, "welib_curl": True},
     )
     result = pd_aware_order(cfg, query_title="Atomic Habits", is_pd=False)
-    assert result == ["annas_curl", "welib_curl"]
+    assert result == ["libgen_curl", "welib_curl"]

@@ -90,8 +90,3 @@ def test_kindle_send_safe_under_running_event_loop(tmp_path):
     assert result.accepted is True
 
 
-def test_annas_curl_reexports_run_async():
-    """annas_curl._run_async must still be importable (back-compat)."""
-    from endless_library.scrapers.annas_curl import _run_async
-
-    assert callable(_run_async)

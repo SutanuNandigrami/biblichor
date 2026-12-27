@@ -18,11 +18,42 @@ from endless_library.config import (
     ScrapersCfg,
     SmtpCfg,
 )
+from endless_library.domain.models import Candidate, DownloadHandle
 from endless_library.pipeline import PipelineDeps, process_one
 from endless_library.scrapers import registry as scrapers_registry
-from endless_library.scrapers.annas_curl import AnnasArchiveCurl
 
-FIX = Path(__file__).resolve().parents[1] / "fixtures" / "annas"
+_MD5 = "a" * 32
+
+
+class _FakeScraper:
+    """In-memory scraper standing in for a real catalog (libgen_curl
+    slot in the chain). Returns one strong candidate and resolves it
+    to a fake CDN URL; download() itself is monkeypatched."""
+
+    name = "libgen_curl"
+    provider = "libgen"
+
+    def search(self, query):
+        return [
+            Candidate(
+                provider="libgen",
+                md5=_MD5,
+                title="The Pragmatic Programmer",
+                author="Hunt",
+                language="en",
+                format="epub",
+                filesize_bytes=2_300_000,
+                year=2019,
+                publisher="Addison-Wesley",
+                edition_hints="",
+                detail_url=f"https://libgen.li/ads.php?md5={_MD5}",
+                raw={"isbns": ["9780135957059"]},
+            )
+        ]
+
+    def resolve_cdn(self, candidate):
+        return DownloadHandle(url="https://cdn.example.invalid/pragmatic.epub", headers={})
+
 
 
 class _Collector:
@@ -48,18 +79,6 @@ def smtp_collector():
     c.start()
     yield h, port
     c.stop()
-
-
-def _fake_search_html() -> str:
-    return (FIX / "search_pragmatic.html").read_text()
-
-
-def _fake_md5_html() -> str:
-    return (FIX / "md5_page.html").read_text()
-
-
-def _fake_slow_ready_html() -> str:
-    return (FIX / "slow_download_ready.html").read_text()
 
 
 def _epub_bytes() -> bytes:
@@ -108,13 +127,12 @@ def _make_cfg(books_dir: Path, smtp_port: int) -> Config:
         pushover=PushoverCfg(enabled=False),
         calibre=CalibreCfg(enabled=False),
         scrapers=ScrapersCfg(
-            order=["annas_curl"],
-            enabled={"annas_curl": True},
+            order=["libgen_curl"],
+            enabled={"libgen_curl": True},
             format_priority=["epub"],
             language="en",
             request_delay_seconds=0,
             slow_download_timeout_seconds=5,
-            annas_mirrors=["https://annas-archive.gl"],
         ),
         scoring=ScoringCfg(
             isbn_match=35,
@@ -146,25 +164,11 @@ def test_full_queued_to_sent(tmp_path, smtp_collector, monkeypatch):
         source_id="m1",
     )
 
-    # Wire fake HTTP into the AnnasArchiveCurl
-    search_html = _fake_search_html()
-    md5_html = _fake_md5_html()
-    slow_html = _fake_slow_ready_html()
-
-    def fake_get(url, *, headers):
-        if "/search" in url:
-            return 200, search_html
-        if "/md5/" in url:
-            return 200, md5_html
-        if "/slow_download/" in url:
-            return 200, slow_html
-        return 404, ""
-
     original_build = scrapers_registry.build
 
     def patched(name, cfg2, **kw):
-        if name == "annas_curl":
-            return AnnasArchiveCurl(cfg2, http_get=fake_get)
+        if name == "libgen_curl":
+            return _FakeScraper()
         return original_build(name, cfg2, **kw)
 
     monkeypatch.setattr(scrapers_registry, "build", patched)
@@ -214,18 +218,13 @@ def test_low_score_routes_to_needs_review(tmp_path, smtp_collector, monkeypatch)
         source_id="m2",
     )
 
-    def fake_get(url, *, headers):
-        if "/search" in url:
-            return 200, _fake_search_html()
-        return 404, ""
-
     original_build = scrapers_registry.build
     monkeypatch.setattr(
         scrapers_registry,
         "build",
         lambda name, cfg2, **kw: (
-            AnnasArchiveCurl(cfg2, http_get=fake_get)
-            if name == "annas_curl"
+            _FakeScraper()
+            if name == "libgen_curl"
             else original_build(name, cfg2, **kw)
         ),
     )

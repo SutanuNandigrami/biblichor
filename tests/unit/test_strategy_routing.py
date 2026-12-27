@@ -12,15 +12,15 @@ from endless_library.scrapers.registry import (
 def _cfg() -> ScrapersCfg:
     return ScrapersCfg(
         order=[
-            "annas_curl",
-            "annas_flaresolverr",
+            "welib_curl",
+            "welib_playwright",
             "libgen_curl",
             "archive_curl",
             "kindlebangla_curl",
         ],
         enabled={
-            "annas_curl": True,
-            "annas_flaresolverr": True,
+            "welib_curl": True,
+            "welib_playwright": True,
             "libgen_curl": True,
             "archive_curl": True,
             "kindlebangla_curl": True,
@@ -32,7 +32,7 @@ def test_latin_query_keeps_configured_order():
     cfg = _cfg()
     out = enabled_order_for_query(cfg, "The Hate U Give")
     assert out == enabled_order(cfg)
-    assert out[0] == "annas_curl"
+    assert out[0] == "welib_curl"
 
 
 def test_bengali_query_promotes_kindlebangla_to_front():
@@ -41,8 +41,8 @@ def test_bengali_query_promotes_kindlebangla_to_front():
     assert out[0] == "kindlebangla_curl"
     # The rest stay in their configured relative order
     assert out[1:] == [
-        "annas_curl",
-        "annas_flaresolverr",
+        "welib_curl",
+        "welib_playwright",
         "libgen_curl",
         "archive_curl",
     ]
@@ -58,7 +58,7 @@ def test_cjk_query_promotes_kindlebangla():
     cfg = _cfg()
     out = enabled_order_for_query(cfg, "我的奮鬥")
     # Bengali catalog won't have it, but priority list still wins; archive.org
-    # and Anna's then fall back as configured.
+    # and the rest then fall back as configured.
     assert out[0] == "kindlebangla_curl"
 
 
@@ -69,8 +69,8 @@ def test_disabled_kindlebangla_is_not_promoted():
     assert "kindlebangla_curl" not in out
     # Order falls back to remaining enabled in configured order
     assert out == [
-        "annas_curl",
-        "annas_flaresolverr",
+        "welib_curl",
+        "welib_playwright",
         "libgen_curl",
         "archive_curl",
     ]
@@ -85,4 +85,4 @@ def test_accented_latin_not_treated_as_non_latin():
     """Café, Süß, naïve, etc. should NOT trigger Bengali promotion."""
     cfg = _cfg()
     out = enabled_order_for_query(cfg, "Café Brasileiro")
-    assert out[0] == "annas_curl"
+    assert out[0] == "welib_curl"

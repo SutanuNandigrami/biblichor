@@ -2578,11 +2578,11 @@ def register(app: FastAPI) -> None:
                 _seen_used.add(_name)
                 used_dedup.append(_name)
         # has_next: heuristic — if we got at least `limit` results, assume
-        # more pages exist (Annas doesn't expose a definitive total cheaply).
+        # more pages exist (catalogs don't expose a definitive total cheaply).
         # Capped by the 10-page depth limit.
         limit_eff = max(1, min(int(limit), 50))
         # has_next: more results likely exist on next page if THIS page
-        # was Annas-full (>= limit before slice) OR returned a healthy
+        # was full (>= limit before slice) OR returned a healthy
         # number of results after filter. Capped by 10-page depth.
         has_next = (
             total_before_slice > limit_eff or len(results_out) >= max(1, limit_eff // 2)
@@ -2606,6 +2606,11 @@ def register(app: FastAPI) -> None:
         """Queue a book picked from a /api/search result.
 
         Idempotent on md5: existing row -> {created: False, ...}."""
+        if payload.provider == "annas":
+            raise HTTPException(
+                409,
+                detail="Anna's Archive shut down in Dec 2026; pick a result from an active source.",
+            )
         deps = request.app.state.deps
         with connect(deps.db_path) as conn:
             existing = conn.execute(

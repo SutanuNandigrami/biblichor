@@ -5,12 +5,6 @@ from typing import Protocol
 
 from endless_library.domain.models import Candidate, DownloadHandle, SearchQuery
 
-# Pattern from book-reader.user.js REMOTE_CONFIG (CDN d3/y URLs)
-ANNAS_CDN_REGEX = re.compile(
-    r'https://[^/\s"\']+/d3/y/[^/\s"\']+/[^/\s"\']+/[^~\s"\']+~[^/\s"\']+/[^"\'\s>]+',
-    re.IGNORECASE,
-)
-
 BOOK_EXTENSIONS = {
     "epub",
     "mobi",

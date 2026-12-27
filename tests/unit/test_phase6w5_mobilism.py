@@ -208,7 +208,7 @@ def test_chain_promotes_mobilism_books_for_recent_release():
     """chain_for_source promotes mobilism_books to front when is_recent_release=True."""
     from endless_library.scrapers import registry as reg
 
-    cfg = _make_scrapers_cfg(["annas_curl", "mobilism_books", "libgen_curl"])
+    cfg = _make_scrapers_cfg(["welib_curl", "mobilism_books", "libgen_curl"])
     chain = reg.chain_for_source(
         cfg,
         source=None,
@@ -224,7 +224,7 @@ def test_chain_does_not_promote_mobilism_books_for_old_book():
     """chain_for_source does NOT promote mobilism_books when is_recent_release=False."""
     from endless_library.scrapers import registry as reg
 
-    cfg = _make_scrapers_cfg(["annas_curl", "mobilism_books", "libgen_curl"])
+    cfg = _make_scrapers_cfg(["welib_curl", "mobilism_books", "libgen_curl"])
     chain = reg.chain_for_source(
         cfg,
         source=None,
@@ -244,8 +244,8 @@ def test_chain_for_source_does_not_promote_mobilism_for_pd_recent_book():
     from endless_library.scrapers.registry import chain_for_source
 
     cfg = SimpleNamespace(
-        order=["annas_curl", "gutendex", "mobilism_books"],
-        enabled={"annas_curl": True, "gutendex": True, "mobilism_books": True},
+        order=["welib_curl", "gutendex", "mobilism_books"],
+        enabled={"welib_curl": True, "gutendex": True, "mobilism_books": True},
     )
     chain = chain_for_source(
         cfg, source=None, query_title="Pride and Prejudice", is_pd=True, is_recent_release=True

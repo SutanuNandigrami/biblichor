@@ -10,7 +10,7 @@ one of them had the actual book.
 The fix: stop the chain only when we've found a candidate we'd
 actually auto-pick. `floor = max(configured_floor, threshold)`.
 
-Regression tests force a top score in the gap zone (annas: 65 with
+Regression tests force a top score in the gap zone (first scraper: 65 with
 threshold 70) and verify the next scraper IS called. Feature-intact
 tests verify books well above threshold still short-circuit, and
 books well below floor still fall through to every scraper.
@@ -27,9 +27,9 @@ from endless_library.pipeline import PipelineDeps, _search_with_strategies
 
 def _make_deps(tmp_path):
     cfg = Config()
-    cfg.scrapers.order = ["annas_curl", "libgen_curl", "archive_curl"]
+    cfg.scrapers.order = ["welib_curl", "libgen_curl", "archive_curl"]
     cfg.scrapers.enabled = {
-        "annas_curl": True,
+        "welib_curl": True,
         "libgen_curl": True,
         "archive_curl": True,
     }
@@ -71,16 +71,16 @@ def _cand(provider: str, md5: str, *, title: str, has_isbn: bool, fmt: str = "ep
 # ============ REGRESSION: gap-zone candidate no longer short-circuits ============
 
 
-def test_annas_top_in_gap_zone_continues_to_libgen(tmp_path):
-    """The exact bug: annas returns a candidate scoring ~65 (Latin, between
+def test_first_scraper_top_in_gap_zone_continues_to_libgen(tmp_path):
+    """The exact bug: welib returns a candidate scoring ~65 (Latin, between
     the old floor 60 and threshold 70). With the old code, the chain
-    stopped at annas. With the fix, libgen is queried too."""
+    stopped at welib. With the fix, libgen is queried too."""
     deps = _make_deps(tmp_path)
     book = _book(deps)
 
     # No-ISBN candidate with full title match -> lands around 65 (title 25 + fuzzy match
     # + format 10 + language 10 + filesize 5 = ~50-65 depending on rapidfuzz)
-    annas_meh = _cand("annas", "a" * 32, title="The Pragmatic Programmer", has_isbn=False)
+    welib_meh = _cand("welib", "a" * 32, title="The Pragmatic Programmer", has_isbn=False)
 
     # libgen has the real thing with ISBN
     libgen_perfect = _cand("libgen", "b" * 32, title="The Pragmatic Programmer", has_isbn=True)
@@ -90,9 +90,9 @@ def test_annas_top_in_gap_zone_continues_to_libgen(tmp_path):
 
     def fake_build(name, cfg, **kw):
         scraper = MagicMock()
-        if name == "annas_curl":
-            scraper.search.return_value = [annas_meh]
-            scraper.provider = "annas"
+        if name == "welib_curl":
+            scraper.search.return_value = [welib_meh]
+            scraper.provider = "welib"
         elif name == "libgen_curl":
             scraper.search = libgen_search
             scraper.provider = "libgen"
@@ -104,7 +104,7 @@ def test_annas_top_in_gap_zone_continues_to_libgen(tmp_path):
     with patch("endless_library.scrapers.registry.build", side_effect=fake_build):
         cands, _last = _search_with_strategies(deps, book)
 
-    # libgen MUST have been queried, because annas's gap-zone score doesn't
+    # libgen MUST have been queried, because welib's gap-zone score doesn't
     # short-circuit anymore
     libgen_search.assert_called_once()
     # And the libgen candidate should be in the returned pool
@@ -149,20 +149,20 @@ def test_floor_threshold_invariant_unit():
 # ============ FEATURE-INTACT: clearly-good results still short-circuit ============
 
 
-def test_high_quality_annas_result_still_stops_chain(tmp_path):
-    """When annas returns a candidate that would auto-pick (>=70), there's
+def test_high_quality_first_result_still_stops_chain(tmp_path):
+    """When welib returns a candidate that would auto-pick (>=70), there's
     no value in burning extra scraper calls — chain still stops early."""
     deps = _make_deps(tmp_path)
     book = _book(deps)
 
-    annas_perfect = _cand("annas", "a" * 32, title="The Pragmatic Programmer", has_isbn=True)
+    welib_perfect = _cand("welib", "a" * 32, title="The Pragmatic Programmer", has_isbn=True)
     libgen_search = MagicMock(return_value=[])
 
     def fake_build(name, cfg, **kw):
         scraper = MagicMock()
-        if name == "annas_curl":
-            scraper.search.return_value = [annas_perfect]
-            scraper.provider = "annas"
+        if name == "welib_curl":
+            scraper.search.return_value = [welib_perfect]
+            scraper.provider = "welib"
         elif name == "libgen_curl":
             scraper.search = libgen_search
             scraper.provider = "libgen"
@@ -174,26 +174,26 @@ def test_high_quality_annas_result_still_stops_chain(tmp_path):
     with patch("endless_library.scrapers.registry.build", side_effect=fake_build):
         _, last = _search_with_strategies(deps, book)
 
-    assert last == "annas_curl"
+    assert last == "welib_curl"
     libgen_search.assert_not_called()
 
 
 def test_below_floor_still_falls_through_to_all_scrapers(tmp_path):
-    """When annas returns garbage (well below the floor), every other
+    """When welib returns garbage (well below the floor), every other
     scraper still gets consulted — this was the original quality-chain
     fix from earlier and must continue working."""
     deps = _make_deps(tmp_path)
     book = _book(deps)
 
-    annas_garbage = _cand("annas", "a" * 32, title="Completely Different Book", has_isbn=False)
+    welib_garbage = _cand("welib", "a" * 32, title="Completely Different Book", has_isbn=False)
     libgen_search = MagicMock(return_value=[])
     archive_search = MagicMock(return_value=[])
 
     def fake_build(name, cfg, **kw):
         scraper = MagicMock()
-        if name == "annas_curl":
-            scraper.search.return_value = [annas_garbage]
-            scraper.provider = "annas"
+        if name == "welib_curl":
+            scraper.search.return_value = [welib_garbage]
+            scraper.provider = "welib"
         elif name == "libgen_curl":
             scraper.search = libgen_search
             scraper.provider = "libgen"
@@ -219,15 +219,15 @@ def test_user_configured_floor_above_threshold_forces_more_scraping(tmp_path):
 
     book = _book(deps)
 
-    annas_perfect = _cand("annas", "a" * 32, title="The Pragmatic Programmer", has_isbn=True)
+    welib_perfect = _cand("welib", "a" * 32, title="The Pragmatic Programmer", has_isbn=True)
     libgen_search = MagicMock(return_value=[])
     archive_search = MagicMock(return_value=[])
 
     def fake_build(name, cfg, **kw):
         scraper = MagicMock()
-        if name == "annas_curl":
-            scraper.search.return_value = [annas_perfect]
-            scraper.provider = "annas"
+        if name == "welib_curl":
+            scraper.search.return_value = [welib_perfect]
+            scraper.provider = "welib"
         elif name == "libgen_curl":
             scraper.search = libgen_search
             scraper.provider = "libgen"

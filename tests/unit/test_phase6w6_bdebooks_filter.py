@@ -9,7 +9,7 @@ def test_candidate_categories_default_empty():
     from endless_library.domain.models import Candidate
 
     c = Candidate(
-        provider="annas",
+        provider="bdebooks",
         md5=None,
         title="Test",
         author=None,
@@ -199,9 +199,9 @@ def test_enabled_order_for_query_promotes_bdebooks_for_bengali():
     from endless_library.scrapers.registry import enabled_order_for_query
 
     cfg = ScrapersCfg(
-        order=["annas_curl", "kindlebangla_curl", "bdebooks", "libgen_curl"],
+        order=["welib_curl", "kindlebangla_curl", "bdebooks", "libgen_curl"],
         enabled={
-            "annas_curl": True,
+            "welib_curl": True,
             "kindlebangla_curl": True,
             "bdebooks": True,
             "libgen_curl": True,
@@ -209,8 +209,8 @@ def test_enabled_order_for_query_promotes_bdebooks_for_bengali():
     )
     order = enabled_order_for_query(cfg, query_title="হিমু সমগ্র")
     # Bengali query → kindlebangla_curl and bdebooks should be promoted to front
-    assert order.index("kindlebangla_curl") < order.index("annas_curl")
-    assert order.index("bdebooks") < order.index("annas_curl")
+    assert order.index("kindlebangla_curl") < order.index("welib_curl")
+    assert order.index("bdebooks") < order.index("welib_curl")
 
 
 # ---------------------------------------------------------------------------

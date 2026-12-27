@@ -144,7 +144,6 @@ def test_provider_literal_only_lists_implemented_scrapers() -> None:
     hints = get_type_hints(Candidate)
     provider_values = set(get_args(hints["provider"]))
     assert provider_values == {
-        "annas",
         "welib",
         "libgen",
         "archive",
@@ -183,7 +182,7 @@ def test_candidate_accepts_all_registered_providers() -> None:
             pass
 
     # Every Literal value must round-trip Pydantic + match a real scraper
-    for provider in ("annas", "welib", "libgen", "archive", "kindlebangla"):
+    for provider in ("welib", "libgen", "archive", "kindlebangla"):
         # round-trip Pydantic
         c = Candidate(
             provider=provider,
